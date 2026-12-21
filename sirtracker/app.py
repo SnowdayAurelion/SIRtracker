@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import Callable
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -8,6 +10,13 @@ from fastapi.staticfiles import StaticFiles
 
 from sirtracker.auth import AuthStatus, GoogleAuthManager
 from sirtracker.config import AppSettings, SettingsStore
+from sirtracker.domain import DashboardResponse, build_dashboard
+from sirtracker.gateways import (
+    CalendarGateway,
+    GoogleCalendarGateway,
+    GoogleSheetsGateway,
+    SheetsGateway,
+)
 
 
 def create_app(
@@ -15,10 +24,16 @@ def create_app(
     credentials_path: Path = Path("credentials.json"),
     token_path: Path = Path("token.json"),
     auth_manager: GoogleAuthManager | None = None,
+    calendar_gateway: CalendarGateway | None = None,
+    sheets_gateway: SheetsGateway | None = None,
+    today_provider: Callable[[], date] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="SIRtracker")
     store = SettingsStore(config_path)
     auth = auth_manager or GoogleAuthManager(credentials_path, token_path)
+    cal_gw = calendar_gateway or GoogleCalendarGateway(auth)
+    sheets_gw = sheets_gateway or GoogleSheetsGateway(auth)
+    get_today = today_provider or date.today
     static_dir = Path(__file__).parent / "static"
 
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
@@ -47,6 +62,29 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    @app.get("/api/dashboard", response_model=DashboardResponse)
+    def get_dashboard() -> DashboardResponse:
+        settings = store.load()
+        try:
+            events = cal_gw.list_events(settings.calendarId)
+            le_rows = sheets_gw.read_range(
+                settings.learningEfficiencySheetId, "Data!A2:M"
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502, detail=f"Google API error: {exc}"
+            ) from exc
+
+        return build_dashboard(
+            calendar_events=events,
+            le_sheet_rows=le_rows,
+            settings=settings,
+            today=get_today(),
+            fetched_at=datetime.now(timezone.utc).isoformat(),
+        )
 
     return app
 

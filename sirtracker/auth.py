@@ -160,3 +160,26 @@ class GoogleAuthManager:
         creds = self._flow_runner(self.credentials_path, self.scopes)
         self.token_path.write_text(creds.to_json(), encoding="utf-8")
         return self.get_status()
+
+    def get_credentials(self) -> Credentials:
+        if not self.token_path.exists():
+            raise PermissionError(
+                "Not signed in to Google. Click Sign in with Google first."
+            )
+
+        creds = Credentials.from_authorized_user_file(
+            str(self.token_path), self.scopes
+        )
+        if not self._has_required_scopes(creds):
+            raise PermissionError(
+                "Stored token is missing required scopes. Please sign in again."
+            )
+
+        if creds.expired and creds.refresh_token:
+            self._refresh_runner(creds)
+            self.token_path.write_text(creds.to_json(), encoding="utf-8")
+
+        if not creds.valid:
+            raise PermissionError("Google session expired. Please sign in again.")
+
+        return creds

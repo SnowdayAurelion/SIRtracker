@@ -9,7 +9,11 @@
   };
 
   let currentSettings = null;
+  let currentDashboard = null;
+  let selectedEventId = null;
+  let eventIndex = new Map();
   let lastFocusedBeforeModal = null;
+  let hasScrolledOnce = false;
 
   const authBadge = document.getElementById("auth-badge");
   const authCard = document.getElementById("auth-card");
@@ -17,6 +21,15 @@
   const authError = document.getElementById("auth-error");
   const loginBtn = document.getElementById("login-btn");
   const authCardLoginBtn = document.getElementById("auth-card-login-btn");
+
+  const ganttSubtitle = document.getElementById("gantt-subtitle");
+  const ganttMeta = document.getElementById("gantt-meta");
+  const ganttContent = document.getElementById("gantt-content");
+  const detailBar = document.getElementById("detail-bar");
+  const subjectFilter = document.getElementById("subject-filter");
+  const refreshBtn = document.getElementById("refresh-btn");
+  const jumpLatestBtn = document.getElementById("jump-latest-btn");
+  const fetchedAtEl = document.getElementById("fetched-at");
 
   const settingsLoadingMsg = document.getElementById("settings-loading-msg");
   const settingsLoadError = document.getElementById("settings-load-error");
@@ -40,6 +53,37 @@
 
   const themeToggle = document.getElementById("theme-toggle");
 
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function parseISO(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  }
+
+  function fmtTick(iso) {
+    return parseISO(iso).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  }
+
+  function fmtHoverDate(iso) {
+    return parseISO(iso).toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  }
+
   function applyTheme(theme) {
     const valid = theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", valid);
@@ -47,7 +91,7 @@
     try {
       localStorage.setItem(THEME_KEY, valid);
     } catch (_) {
-      // Ignore storage failures in restricted browser modes.
+      // Ignore storage errors in restricted browser contexts.
     }
   }
 
@@ -70,6 +114,7 @@
       authError.hidden = true;
       authError.textContent = "";
     }
+    return isConnected;
   }
 
   function renderSettingsSummary(settings) {
@@ -90,18 +135,203 @@
     settingsSummaryList.hidden = false;
   }
 
+  function showDetail(evt, pinned) {
+    if (!evt) {
+      detailBar.innerHTML =
+        `<span class="muted">Hover, click, or focus and press Enter on any bar to inspect session details.</span>`;
+      return;
+    }
+    const effDisplay = evt.learningEfficiency === null ? "N/A" : `${evt.learningEfficiency}%`;
+    const intervalDisplay = evt.interval === null ? "None" : `${evt.interval} days`;
+    detailBar.innerHTML = `
+      <span><strong>Subject:</strong> ${escapeHtml(evt.subject)}</span>
+      <span><strong>Topic:</strong> ${escapeHtml(evt.topic)}</span>
+      <span><strong>Date:</strong> ${escapeHtml(fmtHoverDate(evt.date))}</span>
+      <span><strong>Status:</strong> ${escapeHtml(evt.status)}</span>
+      <span><strong>Learning Efficiency:</strong> ${escapeHtml(effDisplay)}</span>
+      <span><strong>Interval:</strong> ${escapeHtml(intervalDisplay)}</span>
+      <span class="muted">${pinned ? "Pinned (Esc to clear)" : "Hover preview"}</span>
+    `;
+  }
+
+  function updateSubjectOptions(subjects) {
+    const previous = subjectFilter.value || "ALL";
+    const options = [`<option value="ALL">All subjects</option>`].concat(
+      subjects.map((subj) => `<option value="${escapeHtml(subj)}">${escapeHtml(subj)}</option>`)
+    );
+    subjectFilter.innerHTML = options.join("");
+    subjectFilter.value = subjects.includes(previous) ? previous : "ALL";
+  }
+
+  function scrollToLatest() {
+    const scroller = document.getElementById("gantt-scroll");
+    if (scroller) {
+      scroller.scrollLeft = scroller.scrollWidth;
+    }
+  }
+
+  function renderGantt() {
+    if (!currentDashboard) return;
+    const { gantt } = currentDashboard;
+    const chosenSubject = subjectFilter.value || "ALL";
+    const visibleTasks =
+      chosenSubject === "ALL"
+        ? gantt.tasks
+        : gantt.tasks.filter((t) => t.subject === chosenSubject);
+
+    eventIndex = new Map();
+    ganttSubtitle.textContent = `${fmtTick(gantt.startDate)} to ${fmtTick(gantt.endDate)} (${gantt.days.length} days)`;
+    ganttMeta.textContent = `${visibleTasks.length} topic${visibleTasks.length === 1 ? "" : "s"} shown`;
+
+    if (visibleTasks.length === 0) {
+      ganttContent.innerHTML = `
+        <div class="state-banner">
+          <h3>No SIR events match the current filter</h3>
+          <p>Check your semester start date in Settings, confirm events use SIR colorIds, or reset the Subject filter.</p>
+          <button type="button" class="btn-accent" data-reset-subject="true">Show all subjects</button>
+        </div>
+      `;
+      showDetail(null, false);
+      return;
+    }
+
+    const bodyRows = visibleTasks
+      .map((task) => {
+        const byDate = new Map();
+        task.events.forEach((evt) => {
+          byDate.set(evt.date, evt);
+          eventIndex.set(evt.id, evt);
+        });
+
+        const cells = gantt.days
+          .map((iso) => {
+            const cls = iso === gantt.today ? "day-cell is-today" : "day-cell";
+            const evt = byDate.get(iso);
+            if (!evt) return `<td class="${cls}"></td>`;
+            const effText = evt.learningEfficiency === null ? "N/A" : `${evt.learningEfficiency}%`;
+            const intervalText = evt.interval === null ? "None" : `${evt.interval}`;
+            const selectedCls = evt.id === selectedEventId ? "is-selected" : "";
+            const aria = `${evt.subject} ${evt.topic}, ${fmtHoverDate(evt.date)}, ${evt.status}, Learning Efficiency ${effText}, Interval ${evt.interval === null ? "None" : evt.interval + " days"}`;
+            return `
+              <td class="${cls}">
+                <button
+                  type="button"
+                  class="gantt-bar ${selectedCls}"
+                  data-evt-id="${escapeHtml(evt.id)}"
+                  aria-label="${escapeHtml(aria)}"
+                  title="${escapeHtml(aria)}"
+                  style="background:${escapeHtml(evt.bgColor)};color:${escapeHtml(evt.textColor)};"
+                >
+                  <span>${escapeHtml(effText)}</span>
+                  <span class="bar-sub">${escapeHtml(intervalText)}</span>
+                </button>
+              </td>
+            `;
+          })
+          .join("");
+
+        return `
+          <tr>
+            <th scope="row" class="task-cell" title="${escapeHtml(task.taskLabel)}">${escapeHtml(task.taskLabel)}</th>
+            ${cells}
+          </tr>
+        `;
+      })
+      .join("");
+
+    const tickCells = gantt.days
+      .map((iso) => {
+        const cls = iso === gantt.today ? "date-tick is-today" : "date-tick";
+        return `<th scope="col" class="${cls}"><span class="tick-label">${escapeHtml(fmtTick(iso))}</span></th>`;
+      })
+      .join("");
+
+    ganttContent.innerHTML = `
+      <div class="gantt-scroll" id="gantt-scroll" role="region" aria-label="Scrollable SIR Gantt chart" tabindex="0">
+        <table class="gantt-table">
+          <tbody>${bodyRows}</tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" class="axis-corner">Topic [days since studied]</th>
+              ${tickCells}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    `;
+
+    const pinned = selectedEventId ? eventIndex.get(selectedEventId) : null;
+    if (!pinned) selectedEventId = null;
+    showDetail(pinned, Boolean(pinned));
+
+    if (!hasScrolledOnce) {
+      hasScrolledOnce = true;
+      scrollToLatest();
+    }
+  }
+
+  async function loadDashboard() {
+    refreshBtn.disabled = true;
+    ganttSubtitle.textContent = "Fetching live data...";
+    ganttContent.innerHTML = `
+      <div class="state-banner">
+        <h3>Loading study sessions...</h3>
+        <p>Fetching events from Google Calendar and ratings from Learning Efficiency.</p>
+      </div>
+    `;
+    try {
+      const res = await fetch("/api/dashboard");
+      const data = await res.json();
+      if (res.status === 401) {
+        ganttSubtitle.textContent = "Sign-in required";
+        ganttMeta.textContent = "";
+        ganttContent.innerHTML = `
+          <div class="state-banner">
+            <h3>Sign in to load your SIR timeline</h3>
+            <p>${escapeHtml(data.detail || "Please authorize Google Calendar and Sheets access.")}</p>
+          </div>
+        `;
+        await loadAuthStatus();
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+      currentDashboard = data;
+      updateSubjectOptions(data.subjects || []);
+      const fetchedDate = new Date(data.fetchedAt);
+      fetchedAtEl.textContent = Number.isNaN(fetchedDate.getTime())
+        ? ""
+        : `Updated ${fetchedDate.toLocaleTimeString()}`;
+      renderGantt();
+    } catch (err) {
+      ganttSubtitle.textContent = "Load failed";
+      ganttMeta.textContent = "";
+      ganttContent.innerHTML = `
+        <div class="state-banner">
+          <h3>Could not load SIR timeline</h3>
+          <p>${escapeHtml(err.message)}</p>
+          <button type="button" class="btn-accent" data-retry-dashboard="true">Retry</button>
+        </div>
+      `;
+    } finally {
+      refreshBtn.disabled = false;
+    }
+  }
+
   async function loadAuthStatus() {
     try {
       const res = await fetch("/api/auth/status");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      renderAuthStatus(data);
+      return renderAuthStatus(data);
     } catch (err) {
       authBadge.textContent = "Google: Auth error";
       authCard.hidden = false;
       authCardMessage.textContent = "Could not load authentication status.";
       authError.textContent = `Failed to reach /api/auth/status: ${err.message}`;
       authError.hidden = false;
+      return false;
     }
   }
 
@@ -135,7 +365,10 @@
       if (!res.ok) {
         throw new Error(data.detail || `HTTP ${res.status}`);
       }
-      renderAuthStatus(data);
+      const connected = renderAuthStatus(data);
+      if (connected) {
+        await loadDashboard();
+      }
     } catch (err) {
       authBadge.textContent = "Google: Auth error";
       authCard.hidden = false;
@@ -211,6 +444,8 @@
       currentSettings = data;
       renderSettingsSummary(currentSettings);
       closeSettingsModal();
+      hasScrolledOnce = false;
+      await loadDashboard();
     } catch (err) {
       settingsFormError.textContent = `Could not save settings: ${err.message}`;
       settingsFormError.hidden = false;
@@ -227,6 +462,42 @@
 
   loginBtn.addEventListener("click", handleLogin);
   authCardLoginBtn.addEventListener("click", handleLogin);
+  refreshBtn.addEventListener("click", loadDashboard);
+  jumpLatestBtn.addEventListener("click", scrollToLatest);
+  subjectFilter.addEventListener("change", () => {
+    selectedEventId = null;
+    renderGantt();
+  });
+
+  ganttContent.addEventListener("mouseover", (event) => {
+    const btn = event.target.closest("[data-evt-id]");
+    if (!btn || selectedEventId) return;
+    showDetail(eventIndex.get(btn.getAttribute("data-evt-id")), false);
+  });
+
+  ganttContent.addEventListener("mouseout", (event) => {
+    const btn = event.target.closest("[data-evt-id]");
+    if (!btn || selectedEventId) return;
+    showDetail(null, false);
+  });
+
+  ganttContent.addEventListener("click", (event) => {
+    if (event.target.closest("[data-retry-dashboard]")) {
+      loadDashboard();
+      return;
+    }
+    if (event.target.closest("[data-reset-subject]")) {
+      subjectFilter.value = "ALL";
+      selectedEventId = null;
+      renderGantt();
+      return;
+    }
+    const btn = event.target.closest("[data-evt-id]");
+    if (!btn) return;
+    const id = btn.getAttribute("data-evt-id");
+    selectedEventId = selectedEventId === id ? null : id;
+    renderGantt();
+  });
 
   settingsBtn.addEventListener("click", openSettingsModal);
   summarySettingsBtn.addEventListener("click", openSettingsModal);
@@ -240,8 +511,13 @@
   settingsForm.addEventListener("submit", handleSettingsSubmit);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !settingsModal.hidden) {
-      closeSettingsModal();
+    if (event.key === "Escape") {
+      if (!settingsModal.hidden) {
+        closeSettingsModal();
+      } else if (selectedEventId) {
+        selectedEventId = null;
+        renderGantt();
+      }
     }
   });
 
@@ -252,6 +528,20 @@
     savedTheme = "dark";
   }
   applyTheme(savedTheme);
-  loadAuthStatus();
-  loadSettings();
+
+  (async () => {
+    await loadSettings();
+    const connected = await loadAuthStatus();
+    if (connected) {
+      await loadDashboard();
+    } else {
+      ganttSubtitle.textContent = "Sign-in required";
+      ganttContent.innerHTML = `
+        <div class="state-banner">
+          <h3>Connect your Google account to view your SIR timeline</h3>
+          <p>Use the Sign in with Google button above to authorize read-only Calendar and Sheets access.</p>
+        </div>
+      `;
+    }
+  })();
 })();

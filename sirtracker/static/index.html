@@ -25,7 +25,7 @@
     </header>
 
     <main id="main-content" class="main-grid">
-      <section id="auth-card" class="panel" aria-live="polite">
+      <section id="auth-card" class="panel" aria-live="polite" hidden>
         <div class="panel-header">
           <h2 id="auth-card-title">Google Account Connection</h2>
         </div>
@@ -38,12 +38,60 @@
         </div>
       </section>
 
-      <section id="settings-summary-card" class="panel" aria-live="polite">
-        <div class="panel-header">
-          <h2>Active Settings</h2>
-          <button type="button" id="summary-settings-btn">Edit Settings</button>
+      <section id="gantt-panel" class="panel" aria-labelledby="gantt-heading">
+        <div class="panel-header gantt-header">
+          <div class="gantt-title-group">
+            <h2 id="gantt-heading">SIR Gantt Timeline</h2>
+            <p id="gantt-subtitle" class="muted gantt-subtitle">Waiting for live data...</p>
+          </div>
+          <div class="toolbar">
+            <div class="toolbar-field">
+              <label for="subject-filter">Subject</label>
+              <select id="subject-filter">
+                <option value="ALL">All subjects</option>
+              </select>
+            </div>
+            <button type="button" id="refresh-btn">Refresh</button>
+            <button type="button" id="jump-latest-btn">Jump to latest</button>
+          </div>
         </div>
+
+        <div class="legend-strip">
+          <div class="legend" aria-label="Color key">
+            <span class="legend-item">
+              <span class="gradient-swatch" aria-hidden="true"></span>
+              Studied: 0% Tomato, 50% Banana, 100% Basil
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-future" aria-hidden="true"></span>
+              Future (Flamingo)
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-missing" aria-hidden="true"></span>
+              No score (Graphite)
+            </span>
+          </div>
+          <span id="gantt-meta" class="muted"></span>
+        </div>
+
+        <div id="gantt-content" aria-live="polite">
+          <div class="state-banner">
+            <h3>Loading study sessions...</h3>
+            <p>Connecting to Google Calendar and Learning Efficiency sheet.</p>
+          </div>
+        </div>
+
+        <div id="detail-bar" class="detail-bar" aria-label="Selected session details">
+          <span class="muted">Hover, click, or focus and press Enter on any bar to inspect session details.</span>
+        </div>
+      </section>
+
+      <details id="settings-details" class="panel">
+        <summary class="panel-summary">Active Settings</summary>
         <div class="panel-body">
+          <div class="button-row">
+            <button type="button" id="summary-settings-btn">Edit Settings</button>
+          </div>
           <p id="settings-loading-msg" class="muted">Loading saved settings...</p>
           <div id="settings-load-error" class="inline-alert" role="alert" hidden></div>
           <dl id="settings-summary-list" class="summary-list" hidden>
@@ -73,22 +121,12 @@
             </div>
           </dl>
         </div>
-      </section>
-
-      <section class="panel" aria-labelledby="views-heading">
-        <div class="panel-header">
-          <h2 id="views-heading">Study Views</h2>
-        </div>
-        <div class="panel-body">
-          <p class="muted">
-            SIR Gantt Timeline, Mastery Heatmap, and Priority Table will connect here in Tickets #3-#5.
-          </p>
-        </div>
-      </section>
+      </details>
     </main>
 
     <footer class="app-footer">
       <span>SIRtracker local app (127.0.0.1:8000). Secrets and config stay local and gitignored.</span>
+      <span id="fetched-at" class="muted"></span>
     </footer>
   </div>
 
