@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIRtracker</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <h1>SIRtracker</h1>
+        <p class="tagline">Spaced Interleaved Retrieval study session tracker</p>
+      </div>
+      <div class="header-actions">
+        <span id="auth-badge" class="status-badge" aria-live="polite">Checking auth...</span>
+        <button type="button" id="login-btn" class="btn-accent">Sign in with Google</button>
+        <button type="button" id="settings-btn">Settings</button>
+        <button type="button" id="theme-toggle" aria-label="Switch color theme">Switch to Light</button>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-grid">
+      <section id="auth-card" class="panel" aria-live="polite">
+        <div class="panel-header">
+          <h2 id="auth-card-title">Google Account Connection</h2>
+        </div>
+        <div class="panel-body">
+          <p id="auth-card-message">Checking local credentials and token status...</p>
+          <div id="auth-error" class="inline-alert" role="alert" hidden></div>
+          <div class="button-row">
+            <button type="button" id="auth-card-login-btn" class="btn-accent">Sign in with Google</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings-summary-card" class="panel" aria-live="polite">
+        <div class="panel-header">
+          <h2>Active Settings</h2>
+          <button type="button" id="summary-settings-btn">Edit Settings</button>
+        </div>
+        <div class="panel-body">
+          <p id="settings-loading-msg" class="muted">Loading saved settings...</p>
+          <div id="settings-load-error" class="inline-alert" role="alert" hidden></div>
+          <dl id="settings-summary-list" class="summary-list" hidden>
+            <div class="summary-item">
+              <dt>Semester start date</dt>
+              <dd id="sum-start-date">-</dd>
+            </div>
+            <div class="summary-item">
+              <dt>Default Gantt color mode</dt>
+              <dd id="sum-color-mode">-</dd>
+            </div>
+            <div class="summary-item">
+              <dt>Hide Ignored Topics by default</dt>
+              <dd id="sum-hide-ignored">-</dd>
+            </div>
+            <div class="summary-item summary-wide">
+              <dt>Google Calendar ID</dt>
+              <dd id="sum-calendar-id" class="mono-wrap">-</dd>
+            </div>
+            <div class="summary-item summary-wide">
+              <dt>Learning Efficiency Sheet ID</dt>
+              <dd id="sum-le-sheet-id" class="mono-wrap">-</dd>
+            </div>
+            <div class="summary-item summary-wide">
+              <dt>Prioritizer Sheet ID</dt>
+              <dd id="sum-prio-sheet-id" class="mono-wrap">-</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="views-heading">
+        <div class="panel-header">
+          <h2 id="views-heading">Study Views</h2>
+        </div>
+        <div class="panel-body">
+          <p class="muted">
+            SIR Gantt Timeline, Mastery Heatmap, and Priority Table will connect here in Tickets #3-#5.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>SIRtracker local app (127.0.0.1:8000). Secrets and config stay local and gitignored.</span>
+    </footer>
+  </div>
+
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" id="settings-close-btn" aria-label="Close settings">Close</button>
+      </div>
+      <form id="settings-form" novalidate>
+        <div class="modal-body">
+          <div class="field">
+            <label for="input-start-date">Semester start date</label>
+            <input type="date" id="input-start-date" name="startDate" required>
+          </div>
+          <div class="field">
+            <label for="input-calendar-id">Google Calendar ID</label>
+            <input type="text" id="input-calendar-id" name="calendarId" required>
+          </div>
+          <div class="field">
+            <label for="input-le-sheet-id">Learning Efficiency Sheet ID</label>
+            <input type="text" id="input-le-sheet-id" name="learningEfficiencySheetId" required>
+          </div>
+          <div class="field">
+            <label for="input-prio-sheet-id">Prioritizer Sheet ID</label>
+            <input type="text" id="input-prio-sheet-id" name="prioritizerSheetId" required>
+          </div>
+          <div class="field">
+            <label for="input-color-mode">Default Gantt color mode</label>
+            <select id="input-color-mode" name="defaultColorMode">
+              <option value="importance">Importance % (high = red, low = green)</option>
+              <option value="efficiency">Learning Efficiency % (high = green, low = red)</option>
+            </select>
+          </div>
+          <label class="checkbox-field" for="input-hide-ignored">
+            <input type="checkbox" id="input-hide-ignored" name="defaultHideIgnored">
+            Hide Ignored Topics (Col O) by default
+          </label>
+          <div id="settings-form-error" class="inline-alert" role="alert" hidden></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="settings-cancel-btn">Cancel</button>
+          <button type="submit" id="settings-save-btn" class="btn-accent">Save settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
