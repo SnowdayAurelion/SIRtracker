@@ -18,6 +18,16 @@ SIRtracker brings your study calendar, mastery ratings, and priority scores into
 ### Priority Table
 ![Priority Table ranked by Importance % alongside Learning Efficiency %](docs/screenshots/priority-dark.png)
 
+## Live Google Sheets Examples
+
+You can inspect the live spreadsheets that SIRtracker connects to (view-only) to see the star-rating chips, target mastery table, and AHP-weighted priority formulas in action:
+
+### Learning Efficiency Sheet ([Open live sheet](https://docs.google.com/spreadsheets/d/18q-rvNs0U3IQVqq76N7KIh18ajeF7i7zp90HvDIpSBg/edit?usp=sharing))
+![Learning Efficiency Google Sheet with session mastery logs and required target ratings](docs/screenshots/sheet-learning-efficiency.jpg)
+
+### SIR Prioritizer Sheet ([Open live sheet](https://docs.google.com/spreadsheets/d/1-U7aG6WgW9P5Hq9CeY5Bv_ZHlOsRQMjohiVdFhPVY_4/edit?usp=sharing))
+![SIR Prioritizer Google Sheet with star-rating criteria, Importance %, and ranked Top Priority](docs/screenshots/sheet-prioritizer.jpg)
+
 ## Features
 
 - **SIR Gantt Timeline:** Plots every SIR event from your semester start date through `today + 7 days`, keyed by `(Subject, Topic)` so shared topic names across courses never collide.
