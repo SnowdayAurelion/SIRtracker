@@ -80,23 +80,6 @@ const SceneOutroInner = () => {
               objectFit: "cover",
             }}
           />
-          <div
-            style={{
-              position: "absolute",
-              right: 20,
-              bottom: 20,
-              padding: "8px 16px",
-              borderRadius: 999,
-              backgroundColor: "rgba(17, 20, 24, 0.88)",
-              border: "1px solid #333C4A",
-              fontFamily: MONO_FONT,
-              fontSize: 20,
-              fontWeight: 700,
-              color: "#F3F4F6",
-            }}
-          >
-            Light &amp; Dark mode
-          </div>
         </Interactive.Div>
 
         {/* Right: Simple, understated GitHub link */}
