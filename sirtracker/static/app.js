@@ -13,6 +13,7 @@
   let currentDashboard = null;
   let lastFocusedBeforeModal = null;
   let hasScrolledOnce = false;
+  let savedGanttScrollLeft = null;
   let activeTab = "timeline";
   let colorMode = "importance";
   let hideIgnored = true;
@@ -32,7 +33,6 @@
   const panelPriority = document.getElementById("panel-priority");
   const tabList = document.querySelector('[role="tablist"]');
 
-  const colorModeWrap = document.getElementById("color-mode-wrap");
   const colorModeToggle = document.getElementById("color-mode-toggle");
   const hideIgnoredToggle = document.getElementById("hide-ignored-toggle");
   const subjectFilter = document.getElementById("subject-filter");
@@ -123,6 +123,14 @@
     }
   }
 
+  function updateColorModeButton() {
+    const isImportance = colorMode === "importance";
+    colorModeToggle.textContent = isImportance
+      ? "Color: Importance %"
+      : "Color: Efficiency %";
+    colorModeToggle.setAttribute("aria-pressed", String(isImportance));
+  }
+
   function setActiveTab(tabName) {
     activeTab = TABS.includes(tabName) ? tabName : "timeline";
     const tabMap = {
@@ -138,7 +146,7 @@
     });
     const isTimeline = activeTab === "timeline";
     jumpLatestBtn.hidden = !isTimeline;
-    colorModeWrap.hidden = !isTimeline;
+    colorModeToggle.hidden = !isTimeline;
   }
 
   function renderAuthStatus(auth) {
@@ -190,15 +198,24 @@
     subjectFilter.value = subjects.includes(previous) ? previous : "ALL";
   }
 
+  function captureGanttScroll() {
+    const scroller = document.getElementById("gantt-scroll");
+    if (scroller) {
+      savedGanttScrollLeft = scroller.scrollLeft;
+    }
+  }
+
   function scrollToLatest() {
     const scroller = document.getElementById("gantt-scroll");
     if (scroller) {
       scroller.scrollLeft = scroller.scrollWidth;
+      savedGanttScrollLeft = scroller.scrollLeft;
     }
   }
 
   function renderGantt() {
     if (!currentDashboard) return;
+    captureGanttScroll();
     const { gantt } = currentDashboard;
     const chosenSubject = subjectFilter.value || "ALL";
     const isImportance = colorMode === "importance";
@@ -290,9 +307,21 @@
       </div>
     `;
 
-    if (!hasScrolledOnce) {
-      hasScrolledOnce = true;
-      scrollToLatest();
+    const scroller = document.getElementById("gantt-scroll");
+    if (scroller) {
+      scroller.addEventListener(
+        "scroll",
+        () => {
+          savedGanttScrollLeft = scroller.scrollLeft;
+        },
+        { passive: true }
+      );
+      if (!hasScrolledOnce) {
+        hasScrolledOnce = true;
+        scrollToLatest();
+      } else if (savedGanttScrollLeft !== null) {
+        scroller.scrollLeft = savedGanttScrollLeft;
+      }
     }
   }
 
@@ -477,16 +506,24 @@
   }
 
   async function loadDashboard() {
+    captureGanttScroll();
     refreshBtn.disabled = true;
-    setAllViewBanners(
-      "Fetching live data...",
-      `
-        <div class="state-banner">
-          <h3>Loading study data...</h3>
-          <p>Fetching events from Google Calendar and rows from both sheets.</p>
-        </div>
-      `
-    );
+    refreshBtn.textContent = "Refreshing...";
+    if (!currentDashboard) {
+      setAllViewBanners(
+        "Fetching live data...",
+        `
+          <div class="state-banner">
+            <h3>Loading study data...</h3>
+            <p>Fetching events from Google Calendar and rows from both sheets.</p>
+          </div>
+        `
+      );
+    } else {
+      ganttSubtitle.textContent = "Refreshing...";
+      heatmapSubtitle.textContent = "Refreshing...";
+      prioritySubtitle.textContent = "Refreshing...";
+    }
     try {
       const res = await fetch("/api/dashboard");
       const data = await res.json();
@@ -526,6 +563,7 @@
       );
     } finally {
       refreshBtn.disabled = false;
+      refreshBtn.textContent = "Refresh";
     }
   }
 
@@ -555,7 +593,7 @@
       currentSettings = await res.json();
       colorMode = currentSettings.defaultColorMode;
       hideIgnored = Boolean(currentSettings.defaultHideIgnored);
-      colorModeToggle.value = colorMode;
+      updateColorModeButton();
       hideIgnoredToggle.checked = hideIgnored;
       renderSettingsSummary(currentSettings);
     } catch (err) {
@@ -658,11 +696,12 @@
       currentSettings = data;
       colorMode = data.defaultColorMode;
       hideIgnored = Boolean(data.defaultHideIgnored);
-      colorModeToggle.value = colorMode;
+      updateColorModeButton();
       hideIgnoredToggle.checked = hideIgnored;
       renderSettingsSummary(currentSettings);
       closeSettingsModal();
       hasScrolledOnce = false;
+      savedGanttScrollLeft = null;
       await loadDashboard();
     } catch (err) {
       settingsFormError.textContent = `Could not save settings: ${err.message}`;
@@ -704,8 +743,9 @@
     ({ timeline: tabTimeline, heatmap: tabHeatmap, priority: tabPriority })[next].focus();
   });
 
-  colorModeToggle.addEventListener("change", () => {
-    colorMode = colorModeToggle.value;
+  colorModeToggle.addEventListener("click", () => {
+    colorMode = colorMode === "importance" ? "efficiency" : "importance";
+    updateColorModeButton();
     renderGantt();
   });
 
