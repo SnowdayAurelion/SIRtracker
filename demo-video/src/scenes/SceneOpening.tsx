@@ -1,5 +1,6 @@
 import { Video } from "@remotion/media";
 import {
+  CanvasImage,
   Easing,
   Interactive,
   interpolate,
@@ -23,34 +24,173 @@ const SceneOpeningInner = () => {
           overflow: "hidden",
         }}
       >
-        {/* Subtle dimmed background peek of the live dashboard */}
-        <Video
-          name="Opening backdrop footage"
-          src={staticFile("app-opening.mp4")}
-          muted
+        {/* 3 vertical background slices revealed in sync with Steps 1, 2, 3 */}
+        {/* Slice 1 (Left): Google Sheets — fades in with Step 1 */}
+        <Interactive.Div
+          name="Background slice 1: Google Sheets"
           style={{
             position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            opacity: 0.16,
-            filter: "blur(10px)",
-            scale: interpolate(frame, [0, durationInFrames], [1.04, 1.1], {
+            left: 0,
+            top: 0,
+            width: 640,
+            height: 1080,
+            overflow: "hidden",
+            opacity: interpolate(frame, [0.55 * fps, 1.05 * fps], [0, 0.25], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
-              output: "perceptual-scale",
+              easing: Easing.bezier(0.22, 1, 0.36, 1),
             }),
+          }}
+        >
+          <Video
+            name="Intro Sheets backdrop"
+            src={staticFile("sheet-learning-efficiency.mp4")}
+            trimBefore={5 * fps}
+            playbackRate={0.02}
+            muted
+            objectFit="cover"
+            style={{
+              width: "100%",
+              height: "100%",
+              transformOrigin: "24% 48%",
+              filter: "blur(3px) saturate(0.85)",
+              scale: interpolate(
+                frame,
+                [0.55 * fps, durationInFrames],
+                [1.22, 1.28],
+                {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                  output: "perceptual-scale",
+                },
+              ),
+            }}
+          />
+        </Interactive.Div>
+
+        {/* Slice 2 (Middle): Google Calendar — fades in with Step 2 */}
+        <Interactive.Div
+          name="Background slice 2: Google Calendar"
+          style={{
+            position: "absolute",
+            left: 640,
+            top: 0,
+            width: 640,
+            height: 1080,
+            overflow: "hidden",
+            opacity: interpolate(frame, [1.2 * fps, 1.7 * fps], [0, 0.25], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+              easing: Easing.bezier(0.22, 1, 0.36, 1),
+            }),
+          }}
+        >
+          <CanvasImage
+            name="Intro Calendar backdrop"
+            src={staticFile("calendar-preview.png")}
+            style={{
+              position: "absolute",
+              left: -340,
+              top: -70,
+              width: 1920,
+              height: 1220,
+              objectFit: "cover",
+              transformOrigin: "40% 42%",
+              filter: "blur(2.5px) saturate(0.9)",
+              scale: interpolate(
+                frame,
+                [1.2 * fps, durationInFrames],
+                [1.12, 1.18],
+                {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                  output: "perceptual-scale",
+                },
+              ),
+            }}
+          />
+        </Interactive.Div>
+
+        {/* Slice 3 (Right): Local App — fades in with Step 3 */}
+        <Interactive.Div
+          name="Background slice 3: Local App"
+          style={{
+            position: "absolute",
+            left: 1280,
+            top: 0,
+            width: 640,
+            height: 1080,
+            overflow: "hidden",
+            opacity: interpolate(frame, [1.85 * fps, 2.35 * fps], [0, 0.36], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+              easing: Easing.bezier(0.22, 1, 0.36, 1),
+            }),
+          }}
+        >
+          <Video
+            name="Intro App backdrop"
+            src={staticFile("app-opening.mp4")}
+            muted
+            objectFit="cover"
+            style={{
+              width: "100%",
+              height: "100%",
+              filter: "blur(2.5px)",
+              scale: interpolate(
+                frame,
+                [1.85 * fps, durationInFrames],
+                [1.06, 1.12],
+                {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                  output: "perceptual-scale",
+                },
+              ),
+            }}
+          />
+        </Interactive.Div>
+
+        {/* Subtle vertical split hairlines */}
+        <div
+          style={{
+            position: "absolute",
+            left: 640,
+            top: 0,
+            bottom: 0,
+            width: 1,
+            backgroundColor: "rgba(255, 255, 255, 0.08)",
+            opacity: interpolate(frame, [1.2 * fps, 1.7 * fps], [0, 1], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            }),
+            pointerEvents: "none",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            left: 1280,
+            top: 0,
+            bottom: 0,
+            width: 1,
+            backgroundColor: "rgba(255, 255, 255, 0.08)",
+            opacity: interpolate(frame, [1.85 * fps, 2.35 * fps], [0, 1], {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            }),
+            pointerEvents: "none",
           }}
         />
 
-        {/* Dark vignette + subtle studio glow */}
+        {/* Dark vignette + radial contrast scrim */}
         <div
           style={{
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "radial-gradient(circle at 50% 18%, rgba(96, 165, 250, 0.18), transparent 55%), radial-gradient(circle at 80% 80%, rgba(34, 197, 94, 0.1), transparent 48%), linear-gradient(180deg, rgba(17, 20, 24, 0.72) 0%, rgba(17, 20, 24, 0.92) 100%)",
+              "radial-gradient(circle at 50% 24%, rgba(17, 20, 24, 0.62) 0%, rgba(17, 20, 24, 0.42) 55%, rgba(17, 20, 24, 0.78) 100%), linear-gradient(180deg, rgba(17, 20, 24, 0.56) 0%, rgba(17, 20, 24, 0.35) 55%, rgba(17, 20, 24, 0.68) 100%)",
+            pointerEvents: "none",
           }}
         />
 
@@ -92,6 +232,7 @@ const SceneOpeningInner = () => {
               color: "#F3F4F6",
               lineHeight: 1.05,
               textAlign: "center",
+              textShadow: "0 8px 32px rgba(0, 0, 0, 0.6)",
             }}
           >
             Study Session Tracker
@@ -101,9 +242,10 @@ const SceneOpeningInner = () => {
               fontFamily: SANS_FONT,
               fontSize: 40,
               fontWeight: 500,
-              color: "#B0B7C3",
+              color: "#D1D5DB",
               lineHeight: 1.25,
               textAlign: "center",
+              textShadow: "0 4px 20px rgba(0, 0, 0, 0.6)",
             }}
           >
             How the workflow fits together
