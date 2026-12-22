@@ -7,11 +7,9 @@ from typing import Literal
 
 from pydantic import BaseModel, field_validator
 
-DEFAULT_CALENDAR_ID = (
-    "a60ec6d8d810da584c97f4a34cfc1940a6400f792ea22aaa15bff8b2b5292400@group.calendar.google.com"
-)
-DEFAULT_LEARNING_EFFICIENCY_SHEET_ID = "18q-rvNs0U3IQVqq76N7KIh18ajeF7i7zp90HvDIpSBg"
-DEFAULT_PRIORITIZER_SHEET_ID = "1-U7aG6WgW9P5Hq9CeY5Bv_ZHlOsRQMjohiVdFhPVY_4"
+DEFAULT_CALENDAR_ID = "your-calendar-id@group.calendar.google.com"
+DEFAULT_LEARNING_EFFICIENCY_SHEET_ID = "your-learning-efficiency-sheet-id"
+DEFAULT_PRIORITIZER_SHEET_ID = "your-prioritizer-sheet-id"
 DEFAULT_START_DATE = date(2026, 1, 12)
 
 

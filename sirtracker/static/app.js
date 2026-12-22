@@ -225,8 +225,8 @@
 
   function getZoomTier(width) {
     if (width >= 56) return "expanded";
-    if (width >= 38) return "normal";
-    if (width >= 22) return "compact";
+    if (width >= 44) return "normal";
+    if (width >= 32) return "compact";
     if (width >= 12) return "overview";
     return "macro";
   }
