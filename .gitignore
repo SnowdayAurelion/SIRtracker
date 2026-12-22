@@ -19,3 +19,7 @@ venv/
 Thumbs.db
 .impeccable/
 .playwright-mcp/
+
+# Node / Remotion artifacts
+node_modules/
+demo-video/out/
