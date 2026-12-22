@@ -149,7 +149,7 @@ const SceneLearningEfficiencyInner = () => {
             <GuidingCallout
               name="Target goals callout"
               eyebrow="Step 1 · Subject Goals"
-              text="Compare against your target goals"
+              text="Compare against your targets"
               accentColor="#22C55E"
             />
           </div>

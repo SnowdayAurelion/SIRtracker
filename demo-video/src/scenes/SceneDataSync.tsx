@@ -61,21 +61,9 @@ const SceneDataSyncInner = () => {
           position: "absolute",
           inset: 0,
           backgroundColor: "#111418",
-          backgroundImage:
-            "radial-gradient(circle at 68% 44%, rgba(96, 165, 250, 0.16), transparent 48%), radial-gradient(circle at 22% 44%, rgba(34, 197, 94, 0.1), transparent 48%)",
           overflow: "hidden",
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundImage:
-              "linear-gradient(rgba(51, 60, 74, 0.24) 1px, transparent 1px), linear-gradient(90deg, rgba(51, 60, 74, 0.24) 1px, transparent 1px)",
-            backgroundSize: "64px 64px",
-            opacity: 0.45,
-          }}
-        />
 
         {/* Animated SVG connector lines + flowing pulses */}
         <svg
@@ -219,7 +207,7 @@ const SceneDataSyncInner = () => {
                 whiteSpace: "nowrap",
               }}
             >
-              Google Sheets · Ratings &amp; goals
+              Google Sheets
             </div>
           </div>
         </Interactive.Div>
@@ -289,7 +277,7 @@ const SceneDataSyncInner = () => {
                 whiteSpace: "nowrap",
               }}
             >
-              Google Sheets · Deadlines &amp; ranking
+              Google Sheets
             </div>
           </div>
         </Interactive.Div>
@@ -398,11 +386,9 @@ const SceneDataSyncInner = () => {
           >
             <div
               style={{
-                fontFamily: MONO_FONT,
+                fontFamily: SANS_FONT,
                 fontSize: 22,
-                fontWeight: 700,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
+                fontWeight: 600,
                 color: "#93C5FD",
               }}
             >
@@ -410,16 +396,13 @@ const SceneDataSyncInner = () => {
             </div>
             <div
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 10,
-                padding: "8px 18px",
-                borderRadius: 999,
-                backgroundColor: "rgba(34, 197, 94, 0.16)",
-                border: "1px solid rgba(34, 197, 94, 0.55)",
-                fontFamily: MONO_FONT,
+                padding: "6px 14px",
+                borderRadius: 8,
+                backgroundColor: "rgba(34, 197, 94, 0.14)",
+                border: "1px solid rgba(34, 197, 94, 0.45)",
+                fontFamily: SANS_FONT,
                 fontSize: 20,
-                fontWeight: 700,
+                fontWeight: 600,
                 color: "#86EFAC",
                 opacity: interpolate(frame, [88, 108], [0.25, 1], {
                   extrapolateLeft: "clamp",
@@ -427,16 +410,7 @@ const SceneDataSyncInner = () => {
                 }),
               }}
             >
-              <span
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  backgroundColor: "#22C55E",
-                  display: "inline-block",
-                }}
-              />
-              Connected · Synced
+              Synced
             </div>
           </div>
 
@@ -452,17 +426,6 @@ const SceneDataSyncInner = () => {
           >
             Study Session Tracker
           </div>
-
-          <div
-            style={{
-              fontFamily: SANS_FONT,
-              fontSize: 26,
-              fontWeight: 500,
-              color: "#B0B7C3",
-            }}
-          >
-            Timeline · Mastery · Priorities
-          </div>
         </Interactive.Div>
 
         <Sequence
@@ -474,7 +437,7 @@ const SceneDataSyncInner = () => {
           <div style={{ position: "absolute", left: 96, bottom: 52 }}>
             <GuidingCallout
               name="Sync bridge headline"
-              eyebrow="Automatic Sync"
+              eyebrow="Sync"
               text="Google Sheets and Calendar flow into the local app"
               accentColor="#60A5FA"
             />

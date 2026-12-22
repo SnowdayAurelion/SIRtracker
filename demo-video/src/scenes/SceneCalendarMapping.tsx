@@ -331,7 +331,7 @@ const SceneCalendarMappingInner = () => {
                     }),
                   }}
                 >
-                  Studied ✓
+                  Studied
                 </div>
               </Interactive.Div>
 
@@ -644,7 +644,7 @@ const SceneCalendarMappingInner = () => {
             <GuidingCallout
               name="Calendar step headline"
               eyebrow="Step 3 · Google Calendar"
-              text="Mark when you studied in Google Calendar"
+              text="Mark when you studied"
               accentColor="#60A5FA"
             />
           </div>

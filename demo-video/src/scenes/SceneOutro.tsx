@@ -20,8 +20,6 @@ const SceneOutroInner = () => {
           position: "absolute",
           inset: 0,
           backgroundColor: "#111418",
-          backgroundImage:
-            "radial-gradient(circle at 22% 52%, rgba(96, 165, 250, 0.14), transparent 48%)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",

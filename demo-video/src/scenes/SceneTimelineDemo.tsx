@@ -71,7 +71,7 @@ const SceneTimelineDemoInner = () => {
           <div style={{ position: "absolute", left: 96, bottom: 52 }}>
             <GuidingCallout
               name="Urgency and mastery callout"
-              eyebrow="Step 4 · Study Timeline"
+              eyebrow="Step 4 · Timeline"
               text="Switch between urgency and mastery"
               accentColor="#60A5FA"
             />
@@ -87,7 +87,7 @@ const SceneTimelineDemoInner = () => {
           <div style={{ position: "absolute", left: 96, bottom: 52 }}>
             <GuidingCallout
               name="Timeline zoom callout"
-              eyebrow="Step 4 · Study Timeline"
+              eyebrow="Step 4 · Timeline"
               text="Zoom smoothly"
               accentColor="#22C55E"
             />

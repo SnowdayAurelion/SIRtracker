@@ -6,12 +6,11 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { MONO_FONT, SANS_FONT } from "../fonts";
+import { SANS_FONT } from "../fonts";
 
 type GuidingCalloutProps = {
   readonly eyebrow?: string;
   readonly text: string;
-  readonly badge?: string;
   readonly accentColor?: string;
   readonly fadeOutEnd?: boolean;
   readonly style?: React.CSSProperties;
@@ -20,7 +19,6 @@ type GuidingCalloutProps = {
 const GuidingCalloutInner = ({
   eyebrow,
   text,
-  badge,
   accentColor = "#60A5FA",
   fadeOutEnd = true,
   style,
@@ -32,14 +30,13 @@ const GuidingCalloutInner = ({
     <div
       style={{
         display: "inline-flex",
-        alignItems: "center",
-        gap: 20,
-        padding: "18px 28px",
-        borderRadius: 16,
-        backgroundColor: "rgba(17, 20, 24, 0.92)",
+        flexDirection: "column",
+        gap: 4,
+        padding: "16px 26px",
+        borderRadius: 14,
+        backgroundColor: "rgba(17, 20, 24, 0.94)",
         border: "1px solid #333C4A",
-        boxShadow: "0 18px 50px rgba(0, 0, 0, 0.45)",
-        backdropFilter: "blur(12px)",
+        boxShadow: "0 12px 32px rgba(0, 0, 0, 0.42)",
         maxWidth: 1640,
         opacity: fadeOutEnd
           ? interpolate(
@@ -71,64 +68,32 @@ const GuidingCalloutInner = ({
         ...style,
       }}
     >
-      <div
-        style={{
-          width: 6,
-          alignSelf: "stretch",
-          borderRadius: 999,
-          backgroundColor: accentColor,
-          flexShrink: 0,
-        }}
-      />
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        {eyebrow ? (
-          <div
-            style={{
-              fontFamily: MONO_FONT,
-              fontSize: 22,
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: accentColor,
-              lineHeight: 1.15,
-            }}
-          >
-            {eyebrow}
-          </div>
-        ) : null}
+      {eyebrow ? (
         <div
           style={{
             fontFamily: SANS_FONT,
-            fontSize: 44,
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-            color: "#F3F4F6",
-            lineHeight: 1.15,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {text}
-        </div>
-      </div>
-      {badge ? (
-        <div
-          style={{
-            marginLeft: 8,
-            padding: "8px 16px",
-            borderRadius: 999,
-            backgroundColor: "#222831",
-            border: "1px solid #333C4A",
-            fontFamily: MONO_FONT,
-            fontSize: 24,
-            fontWeight: 700,
+            fontSize: 22,
+            fontWeight: 600,
             color: accentColor,
-            whiteSpace: "nowrap",
-            lineHeight: 1.1,
+            lineHeight: 1.2,
           }}
         >
-          {badge}
+          {eyebrow}
         </div>
       ) : null}
+      <div
+        style={{
+          fontFamily: SANS_FONT,
+          fontSize: 42,
+          fontWeight: 700,
+          letterSpacing: "-0.02em",
+          color: "#F3F4F6",
+          lineHeight: 1.15,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {text}
+      </div>
     </div>
   );
 };
@@ -139,7 +104,6 @@ export const GuidingCallout = Interactive.create({
   schema: {
     eyebrow: { type: "string", default: "", description: "Eyebrow" },
     text: { type: "string", default: "Guiding label", description: "Headline" },
-    badge: { type: "string", default: "", description: "Badge" },
     accentColor: { type: "color", default: "#60A5FA", description: "Accent" },
     fadeOutEnd: {
       type: "boolean",

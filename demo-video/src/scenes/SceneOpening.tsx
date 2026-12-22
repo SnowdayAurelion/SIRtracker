@@ -24,7 +24,7 @@ const SceneOpeningInner = () => {
           overflow: "hidden",
         }}
       >
-        {/* 3 vertical background slices revealed in sync with Steps 1, 2, 3 */}
+        {/* 3 vertical background slices split directly through the centers of Arrow 1 (668px) and Arrow 2 (1252px) */}
         {/* Slice 1 (Left): Google Sheets — fades in with Step 1 */}
         <Interactive.Div
           name="Background slice 1: Google Sheets"
@@ -32,10 +32,10 @@ const SceneOpeningInner = () => {
             position: "absolute",
             left: 0,
             top: 0,
-            width: 640,
+            width: 668,
             height: 1080,
             overflow: "hidden",
-            opacity: interpolate(frame, [0.55 * fps, 1.05 * fps], [0, 0.25], {
+            opacity: interpolate(frame, [0.55 * fps, 1.05 * fps], [0, 0.56], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.22, 1, 0.36, 1),
@@ -53,17 +53,11 @@ const SceneOpeningInner = () => {
               width: "100%",
               height: "100%",
               transformOrigin: "24% 48%",
-              filter: "blur(3px) saturate(0.85)",
-              scale: interpolate(
-                frame,
-                [0.55 * fps, durationInFrames],
-                [1.22, 1.28],
-                {
-                  extrapolateLeft: "clamp",
-                  extrapolateRight: "clamp",
-                  output: "perceptual-scale",
-                },
-              ),
+              scale: interpolate(frame, [0.55 * fps, 228], [1.22, 1.28], {
+                extrapolateLeft: "clamp",
+                extrapolateRight: "clamp",
+                output: "perceptual-scale"
+              })
             }}
           />
         </Interactive.Div>
@@ -73,12 +67,12 @@ const SceneOpeningInner = () => {
           name="Background slice 2: Google Calendar"
           style={{
             position: "absolute",
-            left: 640,
+            left: 668,
             top: 0,
-            width: 640,
+            width: 584,
             height: 1080,
             overflow: "hidden",
-            opacity: interpolate(frame, [1.2 * fps, 1.7 * fps], [0, 0.25], {
+            opacity: interpolate(frame, [1.2 * fps, 1.7 * fps], [0, 0.78], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.22, 1, 0.36, 1),
@@ -89,18 +83,14 @@ const SceneOpeningInner = () => {
             name="Intro Calendar backdrop"
             src={staticFile("calendar-preview.png")}
             style={{
-              position: "absolute",
-              left: -340,
-              top: -70,
-              width: 1920,
-              height: 1220,
+              width: "100%",
+              height: "100%",
               objectFit: "cover",
-              transformOrigin: "40% 42%",
-              filter: "blur(2.5px) saturate(0.9)",
+              objectPosition: "50% 42%",
               scale: interpolate(
                 frame,
                 [1.2 * fps, durationInFrames],
-                [1.12, 1.18],
+                [1.04, 1.1],
                 {
                   extrapolateLeft: "clamp",
                   extrapolateRight: "clamp",
@@ -116,12 +106,12 @@ const SceneOpeningInner = () => {
           name="Background slice 3: Local App"
           style={{
             position: "absolute",
-            left: 1280,
+            left: 1252,
             top: 0,
-            width: 640,
+            width: 668,
             height: 1080,
             overflow: "hidden",
-            opacity: interpolate(frame, [1.85 * fps, 2.35 * fps], [0, 0.36], {
+            opacity: interpolate(frame, [1.85 * fps, 2.35 * fps], [0, 0.78], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
               easing: Easing.bezier(0.22, 1, 0.36, 1),
@@ -136,7 +126,6 @@ const SceneOpeningInner = () => {
             style={{
               width: "100%",
               height: "100%",
-              filter: "blur(2.5px)",
               scale: interpolate(
                 frame,
                 [1.85 * fps, durationInFrames],
@@ -151,15 +140,15 @@ const SceneOpeningInner = () => {
           />
         </Interactive.Div>
 
-        {/* Subtle vertical split hairlines */}
+        {/* Subtle vertical split hairlines aligned with Arrow 1 and Arrow 2 centers */}
         <div
           style={{
             position: "absolute",
-            left: 640,
+            left: 668,
             top: 0,
             bottom: 0,
-            width: 1,
-            backgroundColor: "rgba(255, 255, 255, 0.08)",
+            width: 2,
+            backgroundColor: "rgba(255, 255, 255, 0.16)",
             opacity: interpolate(frame, [1.2 * fps, 1.7 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
@@ -170,11 +159,11 @@ const SceneOpeningInner = () => {
         <div
           style={{
             position: "absolute",
-            left: 1280,
+            left: 1252,
             top: 0,
             bottom: 0,
-            width: 1,
-            backgroundColor: "rgba(255, 255, 255, 0.08)",
+            width: 2,
+            backgroundColor: "rgba(255, 255, 255, 0.16)",
             opacity: interpolate(frame, [1.85 * fps, 2.35 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
@@ -183,29 +172,27 @@ const SceneOpeningInner = () => {
           }}
         />
 
-        {/* Dark vignette + radial contrast scrim */}
+        {/* Light scrim keeping title legible while keeping background slices clear */}
         <div
           style={{
             position: "absolute",
             inset: 0,
             backgroundImage:
-              "radial-gradient(circle at 50% 24%, rgba(17, 20, 24, 0.62) 0%, rgba(17, 20, 24, 0.42) 55%, rgba(17, 20, 24, 0.78) 100%), linear-gradient(180deg, rgba(17, 20, 24, 0.56) 0%, rgba(17, 20, 24, 0.35) 55%, rgba(17, 20, 24, 0.68) 100%)",
+              "radial-gradient(ellipse 68% 34% at 50% 27%, rgba(17, 20, 24, 0.78) 0%, rgba(17, 20, 24, 0.36) 65%, rgba(17, 20, 24, 0.15) 100%), linear-gradient(180deg, rgba(17, 20, 24, 0.35) 0%, rgba(17, 20, 24, 0.18) 55%, rgba(17, 20, 24, 0.42) 100%)",
             pointerEvents: "none",
           }}
         />
 
-        {/* Title block */}
         <Interactive.Div
           name="Overview header"
           style={{
             position: "absolute",
-            top: 215,
+            top: 256,
             left: 96,
             right: 96,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 18,
             opacity: interpolate(frame, [0, 0.5 * fps], [0, 1], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
@@ -236,19 +223,6 @@ const SceneOpeningInner = () => {
             }}
           >
             Study Session Tracker
-          </div>
-          <div
-            style={{
-              fontFamily: SANS_FONT,
-              fontSize: 40,
-              fontWeight: 500,
-              color: "#D1D5DB",
-              lineHeight: 1.25,
-              textAlign: "center",
-              textShadow: "0 4px 20px rgba(0, 0, 0, 0.6)",
-            }}
-          >
-            How the workflow fits together
           </div>
         </Interactive.Div>
 
@@ -342,6 +316,8 @@ const SceneOpeningInner = () => {
           <Interactive.Div
             name="Arrow 1"
             style={{
+              width: 48,
+              textAlign: "center",
               fontFamily: SANS_FONT,
               fontSize: 48,
               fontWeight: 700,
@@ -442,6 +418,8 @@ const SceneOpeningInner = () => {
           <Interactive.Div
             name="Arrow 2"
             style={{
+              width: 48,
+              textAlign: "center",
               fontFamily: SANS_FONT,
               fontSize: 48,
               fontWeight: 700,
