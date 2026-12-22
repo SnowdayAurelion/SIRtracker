@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+import math
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -112,6 +113,28 @@ class DashboardResponse(BaseModel):
     subjects: list[str]
     config: AppSettings
     fetchedAt: str
+
+
+class SyncRowChange(BaseModel):
+    rowNumber: int
+    topic: str
+    oldStudiedDate: str | None
+    newStudiedDate: str | None
+    oldLowMastery: int | None
+    newLowMastery: int | None
+    studiedDateChanged: bool
+    lowMasteryChanged: bool
+
+
+class SyncPreviewResponse(BaseModel):
+    changes: list[SyncRowChange]
+    unchangedCount: int
+
+
+class SyncApplyResponse(BaseModel):
+    updatedRows: int
+    updatedCells: int
+    dashboard: DashboardResponse
 
 
 @dataclass(frozen=True)
@@ -529,6 +552,106 @@ def build_priority(
         )
     )
     return PriorityViewModel(rows=priority_rows)
+
+
+def efficiency_to_low_mastery(efficiency: int) -> int:
+    return max(1, min(5, 5 - math.floor(efficiency / 25)))
+
+
+def compute_sync_plan(
+    calendar_events: list[dict[str, Any]],
+    le_sheet_rows: list[list[str]],
+    prioritizer_sheet_rows: list[list[str]],
+    today: date,
+) -> tuple[SyncPreviewResponse, list[dict[str, Any]]]:
+    records_by_key = parse_learning_efficiency_sheet(le_sheet_rows)
+    prioritizer_by_topic, _ = parse_prioritizer_sheet(prioritizer_sheet_rows)
+
+    latest_eff_by_topic: dict[str, tuple[date, int]] = {}
+    for (_, topic_l), records in records_by_key.items():
+        for rec in records:
+            if rec.date <= today and rec.efficiency is not None:
+                prev = latest_eff_by_topic.get(topic_l)
+                if prev is None or rec.date >= prev[0]:
+                    latest_eff_by_topic[topic_l] = (rec.date, rec.efficiency)
+
+    latest_studied_by_topic: dict[str, date] = {}
+    for event in calendar_events:
+        parsed_title = parse_event_title(str(event.get("summary") or ""))
+        if parsed_title is None:
+            continue
+        ev_date = parse_event_date(event)
+        if ev_date is None or ev_date > today:
+            continue
+        color_id = str(event.get("colorId") or "0")
+        if COLOR_ID_STATUS.get(color_id) != "Studied":
+            continue
+        _, topic = parsed_title
+        topic_l = topic.lower()
+        prev_date = latest_studied_by_topic.get(topic_l)
+        if prev_date is None or ev_date > prev_date:
+            latest_studied_by_topic[topic_l] = ev_date
+
+    changes: list[SyncRowChange] = []
+    updates: list[dict[str, Any]] = []
+    unchanged_count = 0
+
+    for prio in sorted(prioritizer_by_topic.values(), key=lambda r: r.row_number):
+        topic_l = prio.topic.strip().lower()
+
+        latest_studied = latest_studied_by_topic.get(topic_l)
+        studied_changed = (
+            latest_studied is not None and latest_studied != prio.studied_date
+        )
+
+        eff_entry = latest_eff_by_topic.get(topic_l)
+        derived_d = efficiency_to_low_mastery(eff_entry[1]) if eff_entry is not None else None
+        mastery_changed = derived_d is not None and derived_d != prio.low_mastery
+
+        if not studied_changed and not mastery_changed:
+            unchanged_count += 1
+            continue
+
+        old_date_iso = prio.studied_date.isoformat() if prio.studied_date is not None else None
+        new_date_iso = (
+            latest_studied.isoformat()
+            if studied_changed and latest_studied is not None
+            else old_date_iso
+        )
+        old_mastery = prio.low_mastery
+        new_mastery = derived_d if mastery_changed else old_mastery
+
+        changes.append(
+            SyncRowChange(
+                rowNumber=prio.row_number,
+                topic=prio.topic,
+                oldStudiedDate=old_date_iso,
+                newStudiedDate=new_date_iso,
+                oldLowMastery=old_mastery,
+                newLowMastery=new_mastery,
+                studiedDateChanged=studied_changed,
+                lowMasteryChanged=mastery_changed,
+            )
+        )
+
+        if studied_changed and latest_studied is not None:
+            updates.append(
+                {
+                    "range": f"Sheet1!B{prio.row_number}",
+                    "values": [
+                        [f"{latest_studied.month}/{latest_studied.day}/{latest_studied.year}"]
+                    ],
+                }
+            )
+        if mastery_changed and derived_d is not None:
+            updates.append(
+                {
+                    "range": f"Sheet1!D{prio.row_number}",
+                    "values": [[derived_d]],
+                }
+            )
+
+    return SyncPreviewResponse(changes=changes, unchangedCount=unchanged_count), updates
 
 
 def build_dashboard(

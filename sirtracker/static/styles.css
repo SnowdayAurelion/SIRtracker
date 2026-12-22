@@ -722,6 +722,26 @@ details[open] > .panel-summary {
   border-radius: var(--radius-md);
 }
 
+.sync-dialog {
+  max-width: 720px;
+}
+
+.sync-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.sync-diff-changed {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sync-diff-unchanged {
+  color: var(--text-muted);
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;

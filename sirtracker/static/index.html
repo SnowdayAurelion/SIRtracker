@@ -57,6 +57,7 @@
             Hide Ignored
           </label>
           <button type="button" id="refresh-btn">Refresh</button>
+          <button type="button" id="sync-btn" disabled>Sync to Sheet</button>
           <button type="button" id="jump-latest-btn">Jump to latest</button>
         </div>
       </div>
@@ -241,6 +242,24 @@
           <button type="submit" id="settings-save-btn" class="btn-accent">Save settings</button>
         </div>
       </form>
+    </div>
+  </div>
+  <div id="sync-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sync-title" hidden>
+    <div class="modal-dialog sync-dialog">
+      <div class="modal-header">
+        <h2 id="sync-title">Sync to Prioritizer Sheet</h2>
+        <button type="button" id="sync-close-btn" aria-label="Close sync dialog">Close</button>
+      </div>
+      <div class="modal-body">
+        <div id="sync-modal-body" aria-live="polite">
+          <p class="muted">Checking pending changes...</p>
+        </div>
+        <div id="sync-modal-error" class="inline-alert" role="alert" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="sync-cancel-btn">Cancel</button>
+        <button type="button" id="sync-apply-btn" class="btn-accent" hidden>Apply updates</button>
+      </div>
     </div>
   </div>
 </body>

@@ -37,8 +37,17 @@
   const hideIgnoredToggle = document.getElementById("hide-ignored-toggle");
   const subjectFilter = document.getElementById("subject-filter");
   const refreshBtn = document.getElementById("refresh-btn");
+  const syncBtn = document.getElementById("sync-btn");
   const jumpLatestBtn = document.getElementById("jump-latest-btn");
   const fetchedAtEl = document.getElementById("fetched-at");
+
+  const syncModal = document.getElementById("sync-modal");
+  const syncModalBody = document.getElementById("sync-modal-body");
+  const syncModalError = document.getElementById("sync-modal-error");
+  const syncCloseBtn = document.getElementById("sync-close-btn");
+  const syncCancelBtn = document.getElementById("sync-cancel-btn");
+  const syncApplyBtn = document.getElementById("sync-apply-btn");
+  let syncInFlight = false;
 
   const ganttSubtitle = document.getElementById("gantt-subtitle");
   const ganttMeta = document.getElementById("gantt-meta");
@@ -160,6 +169,7 @@
     loginBtn.hidden = isConnected;
     loginBtn.disabled = missingCreds;
     authCardLoginBtn.disabled = missingCreds;
+    syncBtn.disabled = !isConnected;
 
     if (auth.status === "error") {
       authError.textContent = auth.message;
@@ -632,6 +642,125 @@
     }
   }
 
+  function formatDiffCell(oldVal, newVal, changed) {
+    const oldStr = oldVal === null || oldVal === undefined ? "empty" : String(oldVal);
+    if (!changed) {
+      return `<span class="sync-diff-unchanged">${escapeHtml(oldStr)}</span>`;
+    }
+    const newStr = newVal === null || newVal === undefined ? "empty" : String(newVal);
+    return `<span class="sync-diff-changed">${escapeHtml(oldStr)} -&gt; ${escapeHtml(newStr)}</span>`;
+  }
+
+  async function openSyncModal() {
+    lastFocusedBeforeModal = document.activeElement;
+    syncModalError.hidden = true;
+    syncModalError.textContent = "";
+    syncApplyBtn.hidden = true;
+    syncApplyBtn.disabled = true;
+    syncModalBody.innerHTML = `<p class="muted">Checking pending changes against Calendar and Learning Efficiency...</p>`;
+    syncModal.hidden = false;
+    syncCloseBtn.focus();
+
+    try {
+      const res = await fetch("/api/sync/preview", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+      if (!data.changes || data.changes.length === 0) {
+        syncModalBody.innerHTML = `
+          <p><strong>Already up to date.</strong></p>
+          <p class="muted">${escapeHtml(data.unchangedCount)} matched topic row${data.unchangedCount === 1 ? "" : "s"} checked with no changes needed.</p>
+        `;
+        return;
+      }
+
+      const rowsHtml = data.changes
+        .map(
+          (row) => `
+            <tr>
+              <td>${escapeHtml(row.rowNumber)}</td>
+              <th scope="row">${escapeHtml(row.topic)}</th>
+              <td>${formatDiffCell(row.oldStudiedDate, row.newStudiedDate, row.studiedDateChanged)}</td>
+              <td>${formatDiffCell(row.oldLowMastery, row.newLowMastery, row.lowMasteryChanged)}</td>
+            </tr>
+          `
+        )
+        .join("");
+
+      const count = data.changes.length;
+      syncModalBody.innerHTML = `
+        <p>${escapeHtml(count)} row${count === 1 ? "" : "s"} will be updated in Overly Complicated SIR Prioritizer (${escapeHtml(data.unchangedCount)} unchanged).</p>
+        <div class="sync-table-wrap" role="region" aria-label="Pending sheet updates" tabindex="0">
+          <table class="heatmap-table">
+            <thead>
+              <tr>
+                <th scope="col">Row</th>
+                <th scope="col">Topic</th>
+                <th scope="col">Studied Date (Col B)</th>
+                <th scope="col">Low Mastery (Col D)</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+      syncApplyBtn.textContent = `Apply ${count} row update${count === 1 ? "" : "s"}`;
+      syncApplyBtn.hidden = false;
+      syncApplyBtn.disabled = false;
+    } catch (err) {
+      syncModalBody.innerHTML = `<p class="muted">Could not preview sheet updates.</p>`;
+      syncModalError.textContent = err.message;
+      syncModalError.hidden = false;
+    }
+  }
+
+  function closeSyncModal() {
+    if (syncModal.hidden || syncInFlight) return;
+    syncModal.hidden = true;
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+      lastFocusedBeforeModal.focus();
+    }
+  }
+
+  async function handleSyncApply() {
+    syncInFlight = true;
+    syncModalError.hidden = true;
+    syncModalError.textContent = "";
+    syncApplyBtn.disabled = true;
+    syncCancelBtn.disabled = true;
+    syncCloseBtn.disabled = true;
+    syncApplyBtn.textContent = "Syncing...";
+
+    try {
+      const res = await fetch("/api/sync/apply", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+      captureGanttScroll();
+      currentDashboard = data.dashboard;
+      updateSubjectOptions(data.dashboard.subjects || []);
+      renderAllViews();
+      const fetchedDate = new Date(data.dashboard.fetchedAt);
+      const timeLabel = Number.isNaN(fetchedDate.getTime())
+        ? ""
+        : ` at ${fetchedDate.toLocaleTimeString()}`;
+      fetchedAtEl.textContent = `Synced ${data.updatedRows} row${data.updatedRows === 1 ? "" : "s"}${timeLabel}`;
+      syncInFlight = false;
+      closeSyncModal();
+    } catch (err) {
+      syncModalError.textContent = `Sync failed: ${err.message}`;
+      syncModalError.hidden = false;
+      syncApplyBtn.disabled = false;
+      syncApplyBtn.textContent = "Retry apply";
+    } finally {
+      syncInFlight = false;
+      syncCancelBtn.disabled = false;
+      syncCloseBtn.disabled = false;
+    }
+  }
+
   function openSettingsModal() {
     lastFocusedBeforeModal = document.activeElement;
     settingsFormError.hidden = true;
@@ -757,6 +886,15 @@
   loginBtn.addEventListener("click", handleLogin);
   authCardLoginBtn.addEventListener("click", handleLogin);
   refreshBtn.addEventListener("click", loadDashboard);
+  syncBtn.addEventListener("click", openSyncModal);
+  syncCloseBtn.addEventListener("click", closeSyncModal);
+  syncCancelBtn.addEventListener("click", closeSyncModal);
+  syncApplyBtn.addEventListener("click", handleSyncApply);
+  syncModal.addEventListener("click", (event) => {
+    if (event.target === syncModal) {
+      closeSyncModal();
+    }
+  });
   jumpLatestBtn.addEventListener("click", scrollToLatest);
   subjectFilter.addEventListener("change", renderAllViews);
 
@@ -776,8 +914,12 @@
   settingsForm.addEventListener("submit", handleSettingsSubmit);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !settingsModal.hidden) {
-      closeSettingsModal();
+    if (event.key === "Escape") {
+      if (!syncModal.hidden) {
+        closeSyncModal();
+      } else if (!settingsModal.hidden) {
+        closeSettingsModal();
+      }
     }
   });
 

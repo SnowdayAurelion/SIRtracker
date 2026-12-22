@@ -10,7 +10,13 @@ from fastapi.staticfiles import StaticFiles
 
 from sirtracker.auth import AuthStatus, GoogleAuthManager
 from sirtracker.config import AppSettings, SettingsStore
-from sirtracker.domain import DashboardResponse, build_dashboard
+from sirtracker.domain import (
+    DashboardResponse,
+    SyncApplyResponse,
+    SyncPreviewResponse,
+    build_dashboard,
+    compute_sync_plan,
+)
 from sirtracker.gateways import (
     CalendarGateway,
     GoogleCalendarGateway,
@@ -88,6 +94,70 @@ def create_app(
             settings=settings,
             today=get_today(),
             fetched_at=datetime.now(timezone.utc).isoformat(),
+        )
+
+    @app.post("/api/sync/preview", response_model=SyncPreviewResponse)
+    def sync_preview() -> SyncPreviewResponse:
+        settings = store.load()
+        try:
+            events = cal_gw.list_events(settings.calendarId)
+            le_rows = sheets_gw.read_range(
+                settings.learningEfficiencySheetId, "Data!A2:M"
+            )
+            prioritizer_rows = sheets_gw.read_range(
+                settings.prioritizerSheetId, "Sheet1!A2:O"
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502, detail=f"Google API error: {exc}"
+            ) from exc
+
+        preview, _ = compute_sync_plan(
+            events, le_rows, prioritizer_rows, today=get_today()
+        )
+        return preview
+
+    @app.post("/api/sync/apply", response_model=SyncApplyResponse)
+    def sync_apply() -> SyncApplyResponse:
+        settings = store.load()
+        today = get_today()
+        try:
+            events = cal_gw.list_events(settings.calendarId)
+            le_rows = sheets_gw.read_range(
+                settings.learningEfficiencySheetId, "Data!A2:M"
+            )
+            prioritizer_rows = sheets_gw.read_range(
+                settings.prioritizerSheetId, "Sheet1!A2:O"
+            )
+            preview, updates = compute_sync_plan(
+                events, le_rows, prioritizer_rows, today=today
+            )
+            if updates:
+                sheets_gw.batch_update(settings.prioritizerSheetId, updates)
+                prioritizer_rows = sheets_gw.read_range(
+                    settings.prioritizerSheetId, "Sheet1!A2:O"
+                )
+        except PermissionError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502, detail=f"Google API error: {exc}"
+            ) from exc
+
+        dashboard = build_dashboard(
+            calendar_events=events,
+            le_sheet_rows=le_rows,
+            prioritizer_sheet_rows=prioritizer_rows,
+            settings=settings,
+            today=today,
+            fetched_at=datetime.now(timezone.utc).isoformat(),
+        )
+        return SyncApplyResponse(
+            updatedRows=len(preview.changes),
+            updatedCells=len(updates),
+            dashboard=dashboard,
         )
 
     return app
