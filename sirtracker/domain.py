@@ -203,6 +203,8 @@ def _parse_float(raw: str) -> float | None:
     text = (raw or "").strip()
     if not text:
         return None
+    if "\u2605" in text or "\u2606" in text:
+        return float(text.count("\u2605"))
     try:
         return float(text)
     except ValueError:

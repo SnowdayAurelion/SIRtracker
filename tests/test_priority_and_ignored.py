@@ -177,7 +177,7 @@ def test_empty_prioritizer_sheet_degrades_gracefully(tmp_path: Path) -> None:
     assert task["events"][0]["importanceBgColor"] == "#616161"
 
 
-def test_index_omits_color_names_and_hover_detail_bar(tmp_path: Path) -> None:
+def test_index_omits_color_names_column_letters_and_hover_detail_bar(tmp_path: Path) -> None:
     client = _make_client(tmp_path, [], [], [])
     res = client.get("/")
     assert res.status_code == 200
@@ -185,3 +185,7 @@ def test_index_omits_color_names_and_hover_detail_bar(tmp_path: Path) -> None:
     for color_name in ("Tomato", "Banana", "Basil", "Flamingo", "Graphite"):
         assert color_name not in html
     assert "detail-bar" not in html
+    assert "(Col " not in html
+
+    app_js = Path("sirtracker/static/app.js").read_text(encoding="utf-8")
+    assert "(Col " not in app_js

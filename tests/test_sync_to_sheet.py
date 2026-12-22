@@ -229,3 +229,45 @@ def test_sync_preview_returns_401_when_unauthenticated(tmp_path: Path) -> None:
     client = _make_client(tmp_path, PermissionError("Not signed in"), sheets)
     res = client.post("/api/sync/preview")
     assert res.status_code == 401
+
+
+def test_star_rating_chips_parse_in_prioritizer_and_le_sheets(tmp_path: Path) -> None:
+    le_rows = [
+        _le_header(),
+        # Search Algorithms: 3/5, 3/5, 3/5, 3/5 -> 60% eff -> derived D = 3
+        ["AI", "Search Algorithms", "2026-03-11", "★★★☆☆", "★★★☆☆", "★★★☆☆", "★★★☆☆", "", "AI", "★★★★★", "★★★★★", "★★★★★", "★★★★★"],
+        # Agile: 4/5, 4/5, 4/5, 4/5 -> 80% eff -> derived D = 2
+        ["SP", "Agile", "2026-03-12", "★★★★☆", "★★★★☆", "★★★★☆", "★★★★☆", "", "SP", "★★★★★", "★★★★★", "★★★★★", "★★★★★"],
+        # Zero stars row must be skipped cleanly
+        ["AI", "Blank Stars", "2026-03-15", "☆☆☆☆☆", "☆☆☆☆☆", "☆☆☆☆☆", "☆☆☆☆☆"],
+    ]
+    prio_rows = [
+        _prio_header(),
+        # Row 3: star rating chip = 2, derived D = 3 -> oldLowMastery must be 2, not None
+        ["Search Algorithms", "3/11/2026", "4/11/2026", "★★☆☆☆", "4", "4", "4", "5", "5", "80.0%"],
+        # Row 4: star rating chip = 2, derived D = 2 -> unchanged
+        ["Agile", "3/12/2026", "4/12/2026", "★★☆☆☆", "4", "4", "4", "5", "5", "70.0%"],
+    ]
+    events = [
+        {"id": "e1", "summary": "AI Search Algorithms 1", "colorId": "11", "start": {"date": "2026-03-11"}},
+        {"id": "e2", "summary": "SP Agile 1", "colorId": "11", "start": {"date": "2026-03-12"}},
+    ]
+
+    sheets = FakeSheetsGateway(le_rows, prio_rows)
+    client = _make_client(tmp_path, events, sheets, today=date(2026, 4, 30))
+
+    res = client.post("/api/sync/preview")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["unchangedCount"] == 1
+    assert len(body["changes"]) == 1
+    assert body["changes"][0] == {
+        "rowNumber": 3,
+        "topic": "Search Algorithms",
+        "oldStudiedDate": "2026-03-11",
+        "newStudiedDate": "2026-03-11",
+        "oldLowMastery": 2,
+        "newLowMastery": 3,
+        "studiedDateChanged": False,
+        "lowMasteryChanged": True,
+    }

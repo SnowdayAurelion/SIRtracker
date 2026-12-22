@@ -697,8 +697,8 @@
               <tr>
                 <th scope="col">Row</th>
                 <th scope="col">Topic</th>
-                <th scope="col">Studied Date (Col B)</th>
-                <th scope="col">Low Mastery (Col D)</th>
+                <th scope="col">Studied Date</th>
+                <th scope="col">Low Mastery</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
