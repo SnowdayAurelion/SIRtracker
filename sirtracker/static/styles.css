@@ -283,9 +283,43 @@ details[open] > .panel-summary {
   background: var(--accent);
 }
 
-/* Gantt toolbar & legend */
+/* Gantt toolbar, zoom controls & legend */
 .gantt-header {
-  align-items: flex-end;
+  align-items: center;
+}
+
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.zoom-controls button {
+  border: 0;
+  border-radius: 0;
+  min-height: var(--tap-min);
+  background: transparent;
+}
+
+.zoom-controls .zoom-btn {
+  min-width: var(--tap-min);
+  padding: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.zoom-controls .zoom-readout {
+  min-width: 64px;
+  padding: 0 10px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Mastery Heatmap */
@@ -492,6 +526,7 @@ details[open] > .panel-summary {
 
 /* Scrollable Gantt grid (overflow contained here, never page-wide) */
 .gantt-scroll {
+  --day-w: 48px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--bg);
@@ -533,9 +568,9 @@ details[open] > .panel-summary {
 }
 
 .gantt-table td.day-cell {
-  width: 48px;
-  min-width: 48px;
-  max-width: 48px;
+  width: var(--day-w);
+  min-width: var(--day-w);
+  max-width: var(--day-w);
   height: 54px;
   padding: 0;
   border-right: 1px solid var(--grid-line);
@@ -565,6 +600,8 @@ details[open] > .panel-summary {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   vertical-align: middle;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .bar-sub {
@@ -589,12 +626,16 @@ details[open] > .panel-summary {
 }
 
 .gantt-table tfoot th.date-tick {
+  width: var(--day-w);
+  min-width: var(--day-w);
+  max-width: var(--day-w);
   height: 60px;
   padding: 0;
   border-top: 1px solid var(--border);
   border-right: 1px solid var(--grid-line);
   vertical-align: top;
   background: var(--bg);
+  overflow: visible;
 }
 
 .tick-label {
@@ -610,6 +651,75 @@ details[open] > .panel-summary {
 .date-tick.is-today .tick-label {
   color: var(--text);
   font-weight: 700;
+}
+
+/* Progressive collapsing across 5 zoom tiers */
+.gantt-scroll[data-zoom="expanded"] .gantt-bar {
+  font-size: 0.78rem;
+}
+
+.gantt-scroll[data-zoom="compact"] .bar-sub {
+  display: none;
+}
+
+.gantt-scroll[data-zoom="compact"] .gantt-bar {
+  font-size: 0.66rem;
+  padding: 1px 0;
+}
+
+.gantt-scroll[data-zoom="compact"] .date-tick:not(.is-step-3):not(.is-month-start):not(.is-today) .tick-label {
+  display: none;
+}
+
+.gantt-scroll[data-zoom="overview"] .gantt-bar {
+  width: calc(100% - 2px);
+  font-size: 0;
+  color: transparent !important;
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.gantt-scroll[data-zoom="overview"] .day-cell:not(.is-week-start):not(.is-month-start):not(.is-today) {
+  border-right-color: transparent;
+}
+
+.gantt-scroll[data-zoom="overview"] .day-cell.is-week-start {
+  border-left: 1px solid var(--border);
+}
+
+.gantt-scroll[data-zoom="overview"] .day-cell.is-month-start {
+  border-left: 1px solid var(--border-strong);
+}
+
+.gantt-scroll[data-zoom="overview"] .date-tick:not(.is-week-start):not(.is-month-start):not(.is-today) {
+  border-right-color: transparent;
+}
+
+.gantt-scroll[data-zoom="overview"] .date-tick:not(.is-week-start):not(.is-month-start):not(.is-today) .tick-label {
+  display: none;
+}
+
+.gantt-scroll[data-zoom="macro"] .gantt-bar {
+  width: 100%;
+  border: 0;
+  border-radius: 1px;
+  font-size: 0;
+  color: transparent !important;
+}
+
+.gantt-scroll[data-zoom="macro"] .day-cell:not(.is-month-start):not(.is-today) {
+  border-right-color: transparent;
+}
+
+.gantt-scroll[data-zoom="macro"] .day-cell.is-month-start {
+  border-left: 1px solid var(--border-strong);
+}
+
+.gantt-scroll[data-zoom="macro"] .date-tick:not(.is-month-start):not(.is-step-14):not(.is-today) {
+  border-right-color: transparent;
+}
+
+.gantt-scroll[data-zoom="macro"] .date-tick:not(.is-month-start):not(.is-step-14):not(.is-today) .tick-label {
+  display: none;
 }
 
 .priority-table-wrap {

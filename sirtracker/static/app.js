@@ -1,5 +1,9 @@
 (() => {
   const THEME_KEY = "sirtracker-theme";
+  const ZOOM_KEY = "sirtracker-day-width";
+  const DEFAULT_DAY_W = 48;
+  const MIN_DAY_W = 6;
+  const MAX_DAY_W = 72;
   const TABS = ["timeline", "heatmap", "priority"];
   const STATUS_LABELS = {
     authenticated: "Connected",
@@ -14,6 +18,7 @@
   let lastFocusedBeforeModal = null;
   let hasScrolledOnce = false;
   let savedGanttScrollLeft = null;
+  let dayWidth = DEFAULT_DAY_W;
   let activeTab = "timeline";
   let colorMode = "importance";
   let hideIgnored = true;
@@ -54,6 +59,9 @@
   const ganttContent = document.getElementById("gantt-content");
   const ganttGradientSwatch = document.getElementById("gantt-gradient-swatch");
   const ganttGradientLabel = document.getElementById("gantt-gradient-label");
+  const zoomOutBtn = document.getElementById("zoom-out-btn");
+  const zoomResetBtn = document.getElementById("zoom-reset-btn");
+  const zoomInBtn = document.getElementById("zoom-in-btn");
 
   const heatmapSubtitle = document.getElementById("heatmap-subtitle");
   const heatmapMeta = document.getElementById("heatmap-meta");
@@ -208,6 +216,72 @@
     subjectFilter.value = subjects.includes(previous) ? previous : "ALL";
   }
 
+  function clampDayWidth(width) {
+    const num = Number(width);
+    if (!Number.isFinite(num)) return DEFAULT_DAY_W;
+    return Math.max(MIN_DAY_W, Math.min(MAX_DAY_W, num));
+  }
+
+  function getZoomTier(width) {
+    if (width >= 56) return "expanded";
+    if (width >= 38) return "normal";
+    if (width >= 22) return "compact";
+    if (width >= 12) return "overview";
+    return "macro";
+  }
+
+  function updateZoomControls() {
+    const pct = Math.round((dayWidth / DEFAULT_DAY_W) * 100);
+    zoomResetBtn.textContent = `${pct}%`;
+    zoomOutBtn.disabled = dayWidth <= MIN_DAY_W + 0.01;
+    zoomInBtn.disabled = dayWidth >= MAX_DAY_W - 0.01;
+  }
+
+  function applyGanttZoom(newWidth, anchorClientX = null) {
+    const nextWidth = clampDayWidth(newWidth);
+    const scroller = document.getElementById("gantt-scroll");
+
+    if (scroller) {
+      const stickyEl = scroller.querySelector(".task-cell");
+      const stickyW = stickyEl ? stickyEl.getBoundingClientRect().width : 0;
+      const trackRect = scroller.getBoundingClientRect();
+      const visibleTrackW = Math.max(0, scroller.clientWidth - stickyW);
+      const pointerInTrack =
+        anchorClientX !== null
+          ? Math.max(0, anchorClientX - trackRect.left - stickyW)
+          : visibleTrackW / 2;
+      const dayUnderPointer = (scroller.scrollLeft + pointerInTrack) / dayWidth;
+
+      dayWidth = nextWidth;
+      scroller.style.setProperty("--day-w", `${dayWidth.toFixed(2)}px`);
+      scroller.setAttribute("data-zoom", getZoomTier(dayWidth));
+      scroller.scrollLeft = Math.max(0, dayUnderPointer * dayWidth - pointerInTrack);
+      savedGanttScrollLeft = scroller.scrollLeft;
+    } else {
+      dayWidth = nextWidth;
+    }
+
+    updateZoomControls();
+    try {
+      localStorage.setItem(ZOOM_KEY, String(dayWidth.toFixed(2)));
+    } catch (_) {
+      // Ignore storage errors in restricted browser contexts.
+    }
+  }
+
+  function buildDayMeta(days, todayIso) {
+    return days.map((iso, idx) => {
+      const dt = parseISO(iso);
+      const classes = [];
+      if (iso === todayIso) classes.push("is-today");
+      if (dt.getUTCDate() === 1) classes.push("is-month-start");
+      if (dt.getUTCDay() === 1) classes.push("is-week-start");
+      if (idx % 3 === 0) classes.push("is-step-3");
+      if (idx % 14 === 0) classes.push("is-step-14");
+      return { iso, cls: classes.join(" ") };
+    });
+  }
+
   function captureGanttScroll() {
     const scroller = document.getElementById("gantt-scroll");
     if (scroller) {
@@ -255,16 +329,18 @@
       return;
     }
 
+    const dayMeta = buildDayMeta(gantt.days, gantt.today);
+
     const bodyRows = visibleTasks
       .map((task) => {
         const byDate = new Map();
         task.events.forEach((evt) => byDate.set(evt.date, evt));
 
-        const cells = gantt.days
-          .map((iso) => {
-            const cls = iso === gantt.today ? "day-cell is-today" : "day-cell";
+        const cells = dayMeta
+          .map(({ iso, cls }) => {
+            const cellCls = cls ? `day-cell ${cls}` : "day-cell";
             const evt = byDate.get(iso);
-            if (!evt) return `<td class="${cls}"></td>`;
+            if (!evt) return `<td class="${cellCls}"></td>`;
             const pctValue = isImportance ? evt.importancePct : evt.learningEfficiency;
             const bgColor = isImportance ? evt.importanceBgColor : evt.bgColor;
             const textColor = isImportance ? evt.importanceTextColor : evt.textColor;
@@ -272,7 +348,7 @@
             const intervalText = evt.interval === null ? "-" : `${evt.interval}`;
             const aria = `${evt.subject} ${evt.topic}, ${iso}, ${pctText}`;
             return `
-              <td class="${cls}">
+              <td class="${cellCls}">
                 <div
                   class="gantt-bar"
                   role="img"
@@ -296,15 +372,15 @@
       })
       .join("");
 
-    const tickCells = gantt.days
-      .map((iso) => {
-        const cls = iso === gantt.today ? "date-tick is-today" : "date-tick";
-        return `<th scope="col" class="${cls}"><span class="tick-label">${escapeHtml(fmtTick(iso))}</span></th>`;
+    const tickCells = dayMeta
+      .map(({ iso, cls }) => {
+        const tickCls = cls ? `date-tick ${cls}` : "date-tick";
+        return `<th scope="col" class="${tickCls}"><span class="tick-label">${escapeHtml(fmtTick(iso))}</span></th>`;
       })
       .join("");
 
     ganttContent.innerHTML = `
-      <div class="gantt-scroll" id="gantt-scroll" role="region" aria-label="Scrollable SIR Gantt chart" tabindex="0">
+      <div class="gantt-scroll" id="gantt-scroll" role="region" aria-label="Scrollable SIR Gantt chart" tabindex="0" data-zoom="${getZoomTier(dayWidth)}" style="--day-w:${dayWidth.toFixed(2)}px">
         <table class="gantt-table">
           <tbody>${bodyRows}</tbody>
           <tfoot>
@@ -326,6 +402,29 @@
         },
         { passive: true }
       );
+      scroller.addEventListener(
+        "wheel",
+        (event) => {
+          if (!event.ctrlKey && !event.metaKey) return;
+          event.preventDefault();
+          const factor = Math.exp(-event.deltaY * 0.0022);
+          applyGanttZoom(dayWidth * factor, event.clientX);
+        },
+        { passive: false }
+      );
+      scroller.addEventListener("keydown", (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        if (event.key === "+" || event.key === "=") {
+          event.preventDefault();
+          applyGanttZoom(dayWidth * 1.25);
+        } else if (event.key === "-") {
+          event.preventDefault();
+          applyGanttZoom(dayWidth / 1.25);
+        } else if (event.key === "0") {
+          event.preventDefault();
+          applyGanttZoom(DEFAULT_DAY_W);
+        }
+      });
       if (!hasScrolledOnce) {
         hasScrolledOnce = true;
         scrollToLatest();
@@ -333,6 +432,7 @@
         scroller.scrollLeft = savedGanttScrollLeft;
       }
     }
+    updateZoomControls();
   }
 
   function renderHeatmap() {
@@ -896,6 +996,9 @@
     }
   });
   jumpLatestBtn.addEventListener("click", scrollToLatest);
+  zoomOutBtn.addEventListener("click", () => applyGanttZoom(dayWidth / 1.25));
+  zoomInBtn.addEventListener("click", () => applyGanttZoom(dayWidth * 1.25));
+  zoomResetBtn.addEventListener("click", () => applyGanttZoom(DEFAULT_DAY_W));
   subjectFilter.addEventListener("change", renderAllViews);
 
   ganttContent.addEventListener("click", handleViewContainerClick);
@@ -924,11 +1027,19 @@
   });
 
   let savedTheme = "dark";
+  let savedZoom = DEFAULT_DAY_W;
   try {
     savedTheme = localStorage.getItem(THEME_KEY) || "dark";
+    const storedZoom = localStorage.getItem(ZOOM_KEY);
+    if (storedZoom !== null) {
+      savedZoom = clampDayWidth(parseFloat(storedZoom));
+    }
   } catch (_) {
     savedTheme = "dark";
+    savedZoom = DEFAULT_DAY_W;
   }
+  dayWidth = savedZoom;
+  updateZoomControls();
   applyTheme(savedTheme);
   setActiveTab("timeline");
 
