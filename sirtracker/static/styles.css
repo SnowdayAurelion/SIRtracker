@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -17,12 +18,17 @@
   --accent-text: #111418;
   --focus-ring: #93C5FD;
   --today-line: #60A5FA;
+  --today-tint: rgba(96, 165, 250, 0.12);
+  --status-ok: #22C55E;
+  --status-warn: #F59E0B;
+  --status-err: #EF4444;
   --danger-bg: #3A1619;
   --danger-border: #EF4444;
   --danger-text: #FECACA;
 }
 
 html[data-theme="light"] {
+  color-scheme: light;
   --bg: #F7F8FA;
   --surface: #FFFFFF;
   --surface-elevated: #EFF2F6;
@@ -36,9 +42,22 @@ html[data-theme="light"] {
   --accent-text: #FFFFFF;
   --focus-ring: #1D4ED8;
   --today-line: #1D4ED8;
+  --today-tint: rgba(29, 78, 216, 0.08);
+  --status-ok: #15803D;
+  --status-warn: #B45309;
+  --status-err: #B91C1C;
   --danger-bg: #FEF2F2;
   --danger-border: #B91C1C;
   --danger-text: #7F1D1D;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+input {
+  caret-color: var(--accent);
 }
 
 *, *::before, *::after {
@@ -139,14 +158,42 @@ input:disabled {
 .status-badge {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   min-height: var(--tap-min);
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
+  padding: 0 10px;
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+  background: transparent;
+  color: var(--text-muted);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
+}
+
+.status-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.status-badge[data-status="authenticated"] {
+  color: var(--text);
+}
+
+.status-badge[data-status="authenticated"]::before {
+  background: var(--status-ok);
+}
+
+.status-badge[data-status="needs_login"]::before,
+.status-badge[data-status="expired"]::before {
+  background: var(--status-warn);
+}
+
+.status-badge[data-status="missing_credentials"]::before,
+.status-badge[data-status="error"]::before {
+  background: var(--status-err);
 }
 
 button,
@@ -158,7 +205,7 @@ input[type="date"] {
   min-height: var(--tap-min);
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
 }
@@ -166,6 +213,7 @@ input[type="date"] {
 button:hover:not(:disabled),
 select:hover:not(:disabled) {
   background: var(--surface-elevated);
+  border-color: var(--border-strong);
 }
 
 button:active:not(:disabled) {
@@ -219,7 +267,31 @@ button:active:not(:disabled) {
   font-weight: 600;
   min-height: var(--tap-min);
   display: flex;
+  justify-content: space-between;
   align-items: center;
+  list-style: none;
+}
+
+.panel-summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: translateY(-2px) rotate(45deg);
+  flex-shrink: 0;
+}
+
+.panel-summary:hover {
+  background: var(--surface-elevated);
+}
+
+details[open] > .panel-summary::after {
+  transform: translateY(2px) rotate(-135deg);
 }
 
 details[open] > .panel-summary {
@@ -266,21 +338,39 @@ details[open] > .panel-summary {
 }
 
 .tab-group {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
+  padding: 3px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.tab-btn {
+  border: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tab-btn:hover:not(:disabled) {
+  background: var(--surface-elevated);
+  color: var(--text);
 }
 
 .tab-btn[aria-selected="true"] {
   background: var(--accent);
   color: var(--accent-text);
-  border-color: var(--accent);
   font-weight: 600;
 }
 
 .tab-btn[aria-selected="true"]:hover:not(:disabled) {
   filter: brightness(1.06);
   background: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Gantt toolbar, zoom controls & legend */
@@ -292,7 +382,7 @@ details[open] > .panel-summary {
   display: inline-flex;
   align-items: center;
   gap: 0;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--surface);
@@ -497,12 +587,17 @@ details[open] > .panel-summary {
   gap: 8px;
   min-height: var(--tap-min);
   padding: 0 12px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-size: 0.9rem;
   font-weight: 500;
+}
+
+.toolbar-checkbox:hover {
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
 }
 
 .toolbar-checkbox input[type="checkbox"] {
@@ -522,6 +617,39 @@ details[open] > .panel-summary {
 
 .gradient-swatch.is-importance {
   background: linear-gradient(90deg, rgb(11, 128, 67) 0%, rgb(246, 191, 38) 50%, rgb(213, 0, 0) 100%);
+}
+
+/* Themed scrollbars inside data viewports */
+.gantt-scroll,
+.heatmap-table-wrap,
+.priority-table-wrap,
+.sync-table-wrap {
+  scrollbar-color: var(--border-strong) var(--bg);
+  scrollbar-width: thin;
+}
+
+.gantt-scroll::-webkit-scrollbar,
+.heatmap-table-wrap::-webkit-scrollbar,
+.priority-table-wrap::-webkit-scrollbar,
+.sync-table-wrap::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+.gantt-scroll::-webkit-scrollbar-track,
+.heatmap-table-wrap::-webkit-scrollbar-track,
+.priority-table-wrap::-webkit-scrollbar-track,
+.sync-table-wrap::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+.gantt-scroll::-webkit-scrollbar-thumb,
+.heatmap-table-wrap::-webkit-scrollbar-thumb,
+.priority-table-wrap::-webkit-scrollbar-thumb,
+.sync-table-wrap::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 2px solid var(--bg);
+  border-radius: 999px;
 }
 
 /* Scrollable Gantt grid (overflow contained here, never page-wide) */
@@ -580,7 +708,7 @@ details[open] > .panel-summary {
 }
 
 .gantt-table td.is-today {
-  box-shadow: inset 2px 0 0 var(--today-line), inset -2px 0 0 var(--today-line);
+  background-color: var(--today-tint);
 }
 
 .gantt-bar {
@@ -646,6 +774,10 @@ details[open] > .panel-summary {
   white-space: nowrap;
   transform: translate(0, 12px) rotate(45deg);
   transform-origin: center;
+}
+
+.date-tick.is-today {
+  border-top: 2px solid var(--today-line);
 }
 
 .date-tick.is-today .tick-label {
@@ -930,10 +1062,28 @@ details[open] > .panel-summary {
   .header-actions {
     width: 100%;
   }
-  .header-actions button,
-  .header-actions .status-badge {
+  .header-actions button {
     flex: 1 1 auto;
     justify-content: center;
+  }
+  .header-actions .status-badge {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 2px;
+  }
+  .tab-group {
+    width: 100%;
+  }
+  .tab-btn {
+    flex: 1 1 0;
+    min-height: var(--tap-min);
+    padding: 0 8px;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .toolbar {
+    width: 100%;
+    gap: 8px;
   }
   .gantt-table th.task-cell,
   .gantt-table tfoot th.axis-corner {

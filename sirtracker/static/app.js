@@ -168,6 +168,7 @@
 
   function renderAuthStatus(auth) {
     const label = STATUS_LABELS[auth.status] || "Unknown";
+    authBadge.dataset.status = auth.status || "error";
     authBadge.textContent = `Google: ${label}`;
     authCardMessage.textContent = auth.message;
     const isConnected = auth.status === "authenticated";
@@ -684,6 +685,7 @@
       const data = await res.json();
       return renderAuthStatus(data);
     } catch (err) {
+      authBadge.dataset.status = "error";
       authBadge.textContent = "Google: Auth error";
       authCard.hidden = false;
       authCardMessage.textContent = "Could not load authentication status.";
@@ -732,6 +734,7 @@
         await loadDashboard();
       }
     } catch (err) {
+      authBadge.dataset.status = "error";
       authBadge.textContent = "Google: Auth error";
       authCard.hidden = false;
       authCardMessage.textContent = "Google sign-in did not complete.";
