@@ -38,21 +38,28 @@
         </div>
       </section>
 
-      <section id="gantt-panel" class="panel" aria-labelledby="gantt-heading">
+      <div class="view-controls">
+        <div class="tab-group" role="tablist" aria-label="Study views">
+          <button type="button" class="tab-btn" role="tab" id="tab-timeline" aria-selected="true" aria-controls="panel-timeline">SIR Timeline</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-heatmap" aria-selected="false" aria-controls="panel-heatmap">Mastery Heatmap</button>
+        </div>
+        <div class="toolbar">
+          <div class="toolbar-field">
+            <label for="subject-filter">Subject</label>
+            <select id="subject-filter">
+              <option value="ALL">All subjects</option>
+            </select>
+          </div>
+          <button type="button" id="refresh-btn">Refresh</button>
+          <button type="button" id="jump-latest-btn">Jump to latest</button>
+        </div>
+      </div>
+
+      <section id="panel-timeline" class="panel" role="tabpanel" aria-labelledby="tab-timeline">
         <div class="panel-header gantt-header">
           <div class="gantt-title-group">
             <h2 id="gantt-heading">SIR Gantt Timeline</h2>
             <p id="gantt-subtitle" class="muted gantt-subtitle">Waiting for live data...</p>
-          </div>
-          <div class="toolbar">
-            <div class="toolbar-field">
-              <label for="subject-filter">Subject</label>
-              <select id="subject-filter">
-                <option value="ALL">All subjects</option>
-              </select>
-            </div>
-            <button type="button" id="refresh-btn">Refresh</button>
-            <button type="button" id="jump-latest-btn">Jump to latest</button>
           </div>
         </div>
 
@@ -83,6 +90,36 @@
 
         <div id="detail-bar" class="detail-bar" aria-label="Selected session details">
           <span class="muted">Hover, click, or focus and press Enter on any bar to inspect session details.</span>
+        </div>
+      </section>
+
+      <section id="panel-heatmap" class="panel" role="tabpanel" aria-labelledby="tab-heatmap" hidden>
+        <div class="panel-header gantt-header">
+          <div class="gantt-title-group">
+            <h2 id="heatmap-heading">Mastery Heatmap</h2>
+            <p id="heatmap-subtitle" class="muted gantt-subtitle">Waiting for live data...</p>
+          </div>
+        </div>
+
+        <div class="legend-strip">
+          <div class="legend" aria-label="Mastery color key">
+            <span class="legend-item">
+              <span class="gradient-swatch" aria-hidden="true"></span>
+              Partial Mastery: 0% Tomato, 50% Banana, 100% Basil
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-missing" aria-hidden="true"></span>
+              N/A (Graphite)
+            </span>
+          </div>
+          <span id="heatmap-meta" class="muted"></span>
+        </div>
+
+        <div id="heatmap-content" aria-live="polite">
+          <div class="state-banner">
+            <h3>Loading mastery ratings...</h3>
+            <p>Connecting to the Learning Efficiency sheet.</p>
+          </div>
         </div>
       </section>
 

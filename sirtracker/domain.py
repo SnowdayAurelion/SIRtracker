@@ -49,8 +49,40 @@ class GanttViewModel(BaseModel):
     tasks: list[GanttTask]
 
 
+class HeatmapCell(BaseModel):
+    masteryLevel: int
+    current: float | None
+    required: float | None
+    partialPct: int | None
+    bgColor: str
+    textColor: str
+
+
+class HeatmapTopicRow(BaseModel):
+    key: str
+    subject: str
+    topic: str
+    latestDate: str
+    cells: list[HeatmapCell]
+    learningEfficiency: int | None
+    efficiencyBgColor: str
+    efficiencyTextColor: str
+
+
+class HeatmapSubjectGroup(BaseModel):
+    subject: str
+    averageEfficiency: int | None
+    rows: list[HeatmapTopicRow]
+
+
+class HeatmapViewModel(BaseModel):
+    asOfDate: str
+    subjects: list[HeatmapSubjectGroup]
+
+
 class DashboardResponse(BaseModel):
     gantt: GanttViewModel
+    heatmap: HeatmapViewModel
     subjects: list[str]
     config: AppSettings
     fetchedAt: str
@@ -252,6 +284,71 @@ def compute_bar_color(efficiency: int | None, status: str) -> tuple[str, str]:
     return f"rgb({r},{g},{b})", _pick_readable_text((r, g, b))
 
 
+def build_heatmap(
+    records_by_key: dict[tuple[str, str], list[EfficiencyRecord]],
+    today: date,
+) -> HeatmapViewModel:
+    groups: dict[str, tuple[str, list[HeatmapTopicRow]]] = {}
+
+    for key, records in records_by_key.items():
+        latest: EfficiencyRecord | None = None
+        for rec in records:
+            if rec.date <= today:
+                latest = rec
+            else:
+                break
+        if latest is None:
+            continue
+
+        cells: list[HeatmapCell] = []
+        for idx in range(4):
+            raw_partial = latest.partials[idx]
+            partial_pct = round(raw_partial) if raw_partial is not None else None
+            bg, txt = compute_bar_color(partial_pct, "Studied")
+            cells.append(
+                HeatmapCell(
+                    masteryLevel=idx + 1,
+                    current=latest.filled_mastery[idx],
+                    required=latest.required_mastery[idx],
+                    partialPct=partial_pct,
+                    bgColor=bg,
+                    textColor=txt,
+                )
+            )
+
+        eff_bg, eff_txt = compute_bar_color(latest.efficiency, "Studied")
+        row = HeatmapTopicRow(
+            key=f"{key[0]}::{key[1]}",
+            subject=latest.subject,
+            topic=latest.topic,
+            latestDate=latest.date.isoformat(),
+            cells=cells,
+            learningEfficiency=latest.efficiency,
+            efficiencyBgColor=eff_bg,
+            efficiencyTextColor=eff_txt,
+        )
+        subj_key = key[0]
+        if subj_key not in groups:
+            groups[subj_key] = (latest.subject, [])
+        groups[subj_key][1].append(row)
+
+    subject_groups: list[HeatmapSubjectGroup] = []
+    for subj_key in sorted(groups.keys()):
+        display_subject, rows = groups[subj_key]
+        rows.sort(key=lambda r: r.topic.lower())
+        valid_eff = [r.learningEfficiency for r in rows if r.learningEfficiency is not None]
+        avg_eff = round(sum(valid_eff) / len(valid_eff)) if valid_eff else None
+        subject_groups.append(
+            HeatmapSubjectGroup(
+                subject=display_subject,
+                averageEfficiency=avg_eff,
+                rows=rows,
+            )
+        )
+
+    return HeatmapViewModel(asOfDate=today.isoformat(), subjects=subject_groups)
+
+
 def build_dashboard(
     calendar_events: list[dict[str, Any]],
     le_sheet_rows: list[list[str]],
@@ -260,6 +357,7 @@ def build_dashboard(
     fetched_at: str,
 ) -> DashboardResponse:
     records_by_key = parse_learning_efficiency_sheet(le_sheet_rows)
+    heatmap = build_heatmap(records_by_key, today)
 
     grouped_events: dict[
         tuple[str, str],
@@ -348,6 +446,9 @@ def build_dashboard(
         days.append(cursor.isoformat())
         cursor += timedelta(days=1)
 
+    for group in heatmap.subjects:
+        subjects_set.setdefault(group.subject.lower(), group.subject)
+
     subjects = [subjects_set[k] for k in sorted(subjects_set.keys())]
 
     return DashboardResponse(
@@ -358,6 +459,7 @@ def build_dashboard(
             days=days,
             tasks=tasks,
         ),
+        heatmap=heatmap,
         subjects=subjects,
         config=settings,
         fetchedAt=fetched_at,

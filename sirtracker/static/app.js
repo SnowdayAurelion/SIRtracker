@@ -14,6 +14,7 @@
   let eventIndex = new Map();
   let lastFocusedBeforeModal = null;
   let hasScrolledOnce = false;
+  let activeTab = "timeline";
 
   const authBadge = document.getElementById("auth-badge");
   const authCard = document.getElementById("auth-card");
@@ -22,10 +23,21 @@
   const loginBtn = document.getElementById("login-btn");
   const authCardLoginBtn = document.getElementById("auth-card-login-btn");
 
+  const tabTimeline = document.getElementById("tab-timeline");
+  const tabHeatmap = document.getElementById("tab-heatmap");
+  const panelTimeline = document.getElementById("panel-timeline");
+  const panelHeatmap = document.getElementById("panel-heatmap");
+  const tabList = document.querySelector('[role="tablist"]');
+
   const ganttSubtitle = document.getElementById("gantt-subtitle");
   const ganttMeta = document.getElementById("gantt-meta");
   const ganttContent = document.getElementById("gantt-content");
   const detailBar = document.getElementById("detail-bar");
+
+  const heatmapSubtitle = document.getElementById("heatmap-subtitle");
+  const heatmapMeta = document.getElementById("heatmap-meta");
+  const heatmapContent = document.getElementById("heatmap-content");
+
   const subjectFilter = document.getElementById("subject-filter");
   const refreshBtn = document.getElementById("refresh-btn");
   const jumpLatestBtn = document.getElementById("jump-latest-btn");
@@ -270,13 +282,124 @@
     }
   }
 
+  function formatRating(val) {
+    if (val === null || val === undefined) return "N/A";
+    const num = Number(val);
+    if (Number.isNaN(num)) return "N/A";
+    return Number.isInteger(num) ? String(num) : num.toFixed(1);
+  }
+
+  function setActiveTab(tabName) {
+    activeTab = tabName === "heatmap" ? "heatmap" : "timeline";
+    const isTimeline = activeTab === "timeline";
+    tabTimeline.setAttribute("aria-selected", String(isTimeline));
+    tabHeatmap.setAttribute("aria-selected", String(!isTimeline));
+    panelTimeline.hidden = !isTimeline;
+    panelHeatmap.hidden = isTimeline;
+    jumpLatestBtn.hidden = !isTimeline;
+  }
+
+  function renderHeatmap() {
+    if (!currentDashboard || !currentDashboard.heatmap) return;
+    const { heatmap } = currentDashboard;
+    const chosenSubject = subjectFilter.value || "ALL";
+    const visibleGroups =
+      chosenSubject === "ALL"
+        ? heatmap.subjects
+        : heatmap.subjects.filter((g) => g.subject === chosenSubject);
+
+    const topicCount = visibleGroups.reduce((sum, g) => sum + g.rows.length, 0);
+    heatmapSubtitle.textContent = `Latest ratings on or before ${fmtTick(heatmap.asOfDate)}`;
+    heatmapMeta.textContent = `${topicCount} topic${topicCount === 1 ? "" : "s"} across ${visibleGroups.length} subject${visibleGroups.length === 1 ? "" : "s"}`;
+
+    if (visibleGroups.length === 0) {
+      heatmapContent.innerHTML = `
+        <div class="state-banner">
+          <h3>No mastery ratings match the current filter</h3>
+          <p>Verify your Learning Efficiency sheet has rows on or before today, or reset the Subject filter.</p>
+          <button type="button" class="btn-accent" data-reset-subject="true">Show all subjects</button>
+        </div>
+      `;
+      return;
+    }
+
+    const groupsHtml = visibleGroups
+      .map((group) => {
+        const avgLabel =
+          group.averageEfficiency === null ? "N/A" : `${group.averageEfficiency}%`;
+        const rowsHtml = group.rows
+          .map((row) => {
+            const cellsHtml = row.cells
+              .map((cell) => {
+                const pctText = cell.partialPct === null ? "N/A" : `${cell.partialPct}%`;
+                const ratioText = `${formatRating(cell.current)}/${formatRating(cell.required)}`;
+                return `
+                  <td>
+                    <span class="score-chip" style="background:${escapeHtml(cell.bgColor)};color:${escapeHtml(cell.textColor)};">${escapeHtml(pctText)}</span>
+                    <span class="rating-ratio">${escapeHtml(ratioText)}</span>
+                  </td>
+                `;
+              })
+              .join("");
+            const effText =
+              row.learningEfficiency === null ? "N/A" : `${row.learningEfficiency}%`;
+            return `
+              <tr>
+                <th scope="row">${escapeHtml(row.topic)}</th>
+                <td>${escapeHtml(row.latestDate)}</td>
+                ${cellsHtml}
+                <td>
+                  <span class="score-chip" style="background:${escapeHtml(row.efficiencyBgColor)};color:${escapeHtml(row.efficiencyTextColor)};">${escapeHtml(effText)}</span>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+
+        return `
+          <article class="heatmap-group">
+            <div class="heatmap-group-header">
+              <h3>${escapeHtml(group.subject)}</h3>
+              <span class="heatmap-group-avg">Average Efficiency: ${escapeHtml(avgLabel)}</span>
+            </div>
+            <div class="heatmap-table-wrap" role="region" aria-label="${escapeHtml(group.subject)} mastery heatmap table" tabindex="0">
+              <table class="heatmap-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Topic</th>
+                    <th scope="col">Latest Date</th>
+                    <th scope="col">Mastery 1</th>
+                    <th scope="col">Mastery 2</th>
+                    <th scope="col">Mastery 3</th>
+                    <th scope="col">Mastery 4</th>
+                    <th scope="col">Learning Efficiency</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+
+    heatmapContent.innerHTML = `<div class="heatmap-groups">${groupsHtml}</div>`;
+  }
+
   async function loadDashboard() {
     refreshBtn.disabled = true;
     ganttSubtitle.textContent = "Fetching live data...";
+    heatmapSubtitle.textContent = "Fetching live data...";
     ganttContent.innerHTML = `
       <div class="state-banner">
         <h3>Loading study sessions...</h3>
         <p>Fetching events from Google Calendar and ratings from Learning Efficiency.</p>
+      </div>
+    `;
+    heatmapContent.innerHTML = `
+      <div class="state-banner">
+        <h3>Loading mastery ratings...</h3>
+        <p>Fetching ratings from Learning Efficiency.</p>
       </div>
     `;
     try {
@@ -284,13 +407,17 @@
       const data = await res.json();
       if (res.status === 401) {
         ganttSubtitle.textContent = "Sign-in required";
+        heatmapSubtitle.textContent = "Sign-in required";
         ganttMeta.textContent = "";
-        ganttContent.innerHTML = `
+        heatmapMeta.textContent = "";
+        const signInBanner = `
           <div class="state-banner">
-            <h3>Sign in to load your SIR timeline</h3>
+            <h3>Sign in to load your study data</h3>
             <p>${escapeHtml(data.detail || "Please authorize Google Calendar and Sheets access.")}</p>
           </div>
         `;
+        ganttContent.innerHTML = signInBanner;
+        heatmapContent.innerHTML = signInBanner;
         await loadAuthStatus();
         return;
       }
@@ -304,16 +431,21 @@
         ? ""
         : `Updated ${fetchedDate.toLocaleTimeString()}`;
       renderGantt();
+      renderHeatmap();
     } catch (err) {
       ganttSubtitle.textContent = "Load failed";
+      heatmapSubtitle.textContent = "Load failed";
       ganttMeta.textContent = "";
-      ganttContent.innerHTML = `
+      heatmapMeta.textContent = "";
+      const errBanner = `
         <div class="state-banner">
-          <h3>Could not load SIR timeline</h3>
+          <h3>Could not load study data</h3>
           <p>${escapeHtml(err.message)}</p>
           <button type="button" class="btn-accent" data-retry-dashboard="true">Retry</button>
         </div>
       `;
+      ganttContent.innerHTML = errBanner;
+      heatmapContent.innerHTML = errBanner;
     } finally {
       refreshBtn.disabled = false;
     }
@@ -460,6 +592,16 @@
     applyTheme(current === "dark" ? "light" : "dark");
   });
 
+  tabTimeline.addEventListener("click", () => setActiveTab("timeline"));
+  tabHeatmap.addEventListener("click", () => setActiveTab("heatmap"));
+  tabList.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = activeTab === "timeline" ? "heatmap" : "timeline";
+    setActiveTab(next);
+    (next === "timeline" ? tabTimeline : tabHeatmap).focus();
+  });
+
   loginBtn.addEventListener("click", handleLogin);
   authCardLoginBtn.addEventListener("click", handleLogin);
   refreshBtn.addEventListener("click", loadDashboard);
@@ -467,6 +609,20 @@
   subjectFilter.addEventListener("change", () => {
     selectedEventId = null;
     renderGantt();
+    renderHeatmap();
+  });
+
+  heatmapContent.addEventListener("click", (event) => {
+    if (event.target.closest("[data-retry-dashboard]")) {
+      loadDashboard();
+      return;
+    }
+    if (event.target.closest("[data-reset-subject]")) {
+      subjectFilter.value = "ALL";
+      selectedEventId = null;
+      renderGantt();
+      renderHeatmap();
+    }
   });
 
   ganttContent.addEventListener("mouseover", (event) => {
@@ -490,6 +646,7 @@
       subjectFilter.value = "ALL";
       selectedEventId = null;
       renderGantt();
+      renderHeatmap();
       return;
     }
     const btn = event.target.closest("[data-evt-id]");
@@ -536,12 +693,15 @@
       await loadDashboard();
     } else {
       ganttSubtitle.textContent = "Sign-in required";
-      ganttContent.innerHTML = `
+      heatmapSubtitle.textContent = "Sign-in required";
+      const signInMsg = `
         <div class="state-banner">
-          <h3>Connect your Google account to view your SIR timeline</h3>
-          <p>Use the Sign in with Google button above to authorize read-only Calendar and Sheets access.</p>
+          <h3>Connect your Google account to view your study data</h3>
+          <p>Use the Sign in with Google button above to authorize Calendar and Sheets access.</p>
         </div>
       `;
+      ganttContent.innerHTML = signInMsg;
+      heatmapContent.innerHTML = signInMsg;
     }
   })();
 })();

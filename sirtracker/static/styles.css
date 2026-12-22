@@ -256,9 +256,133 @@ details[open] > .panel-summary {
   font-size: 0.9rem;
 }
 
+/* View switcher bar & shared toolbar */
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tab-btn[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.tab-btn[aria-selected="true"]:hover:not(:disabled) {
+  filter: brightness(1.06);
+  background: var(--accent);
+}
+
 /* Gantt toolbar & legend */
 .gantt-header {
   align-items: flex-end;
+}
+
+/* Mastery Heatmap */
+.heatmap-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px;
+}
+
+.heatmap-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.heatmap-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--border);
+}
+
+.heatmap-group-header h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.heatmap-group-avg {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.heatmap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-table th,
+.heatmap-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--grid-line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.heatmap-table thead th {
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.heatmap-table tbody tr:last-child th,
+.heatmap-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.heatmap-table tbody tr:nth-child(even) {
+  background: var(--row-alt);
+}
+
+.heatmap-table th[scope="row"] {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.score-chip {
+  display: inline-block;
+  min-width: 54px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #000000;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.rating-ratio {
+  margin-left: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
 
 .gantt-title-group {
