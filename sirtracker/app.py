@@ -71,6 +71,9 @@ def create_app(
             le_rows = sheets_gw.read_range(
                 settings.learningEfficiencySheetId, "Data!A2:M"
             )
+            prioritizer_rows = sheets_gw.read_range(
+                settings.prioritizerSheetId, "Sheet1!A2:O"
+            )
         except PermissionError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
         except Exception as exc:
@@ -81,6 +84,7 @@ def create_app(
         return build_dashboard(
             calendar_events=events,
             le_sheet_rows=le_rows,
+            prioritizer_sheet_rows=prioritizer_rows,
             settings=settings,
             today=get_today(),
             fetched_at=datetime.now(timezone.utc).isoformat(),

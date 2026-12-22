@@ -1,5 +1,6 @@
 (() => {
   const THEME_KEY = "sirtracker-theme";
+  const TABS = ["timeline", "heatmap", "priority"];
   const STATUS_LABELS = {
     authenticated: "Connected",
     needs_login: "Sign-in required",
@@ -10,11 +11,11 @@
 
   let currentSettings = null;
   let currentDashboard = null;
-  let selectedEventId = null;
-  let eventIndex = new Map();
   let lastFocusedBeforeModal = null;
   let hasScrolledOnce = false;
   let activeTab = "timeline";
+  let colorMode = "importance";
+  let hideIgnored = true;
 
   const authBadge = document.getElementById("auth-badge");
   const authCard = document.getElementById("auth-card");
@@ -25,23 +26,33 @@
 
   const tabTimeline = document.getElementById("tab-timeline");
   const tabHeatmap = document.getElementById("tab-heatmap");
+  const tabPriority = document.getElementById("tab-priority");
   const panelTimeline = document.getElementById("panel-timeline");
   const panelHeatmap = document.getElementById("panel-heatmap");
+  const panelPriority = document.getElementById("panel-priority");
   const tabList = document.querySelector('[role="tablist"]');
+
+  const colorModeWrap = document.getElementById("color-mode-wrap");
+  const colorModeToggle = document.getElementById("color-mode-toggle");
+  const hideIgnoredToggle = document.getElementById("hide-ignored-toggle");
+  const subjectFilter = document.getElementById("subject-filter");
+  const refreshBtn = document.getElementById("refresh-btn");
+  const jumpLatestBtn = document.getElementById("jump-latest-btn");
+  const fetchedAtEl = document.getElementById("fetched-at");
 
   const ganttSubtitle = document.getElementById("gantt-subtitle");
   const ganttMeta = document.getElementById("gantt-meta");
   const ganttContent = document.getElementById("gantt-content");
-  const detailBar = document.getElementById("detail-bar");
+  const ganttGradientSwatch = document.getElementById("gantt-gradient-swatch");
+  const ganttGradientLabel = document.getElementById("gantt-gradient-label");
 
   const heatmapSubtitle = document.getElementById("heatmap-subtitle");
   const heatmapMeta = document.getElementById("heatmap-meta");
   const heatmapContent = document.getElementById("heatmap-content");
 
-  const subjectFilter = document.getElementById("subject-filter");
-  const refreshBtn = document.getElementById("refresh-btn");
-  const jumpLatestBtn = document.getElementById("jump-latest-btn");
-  const fetchedAtEl = document.getElementById("fetched-at");
+  const prioritySubtitle = document.getElementById("priority-subtitle");
+  const priorityMeta = document.getElementById("priority-meta");
+  const priorityContent = document.getElementById("priority-content");
 
   const settingsLoadingMsg = document.getElementById("settings-loading-msg");
   const settingsLoadError = document.getElementById("settings-load-error");
@@ -87,13 +98,18 @@
     });
   }
 
-  function fmtHoverDate(iso) {
-    return parseISO(iso).toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
+  function formatRating(val) {
+    if (val === null || val === undefined) return "N/A";
+    const num = Number(val);
+    if (Number.isNaN(num)) return "N/A";
+    return Number.isInteger(num) ? String(num) : num.toFixed(1);
+  }
+
+  function formatPercent(val, decimals) {
+    if (val === null || val === undefined) return "N/A";
+    const num = Number(val);
+    if (Number.isNaN(num)) return "N/A";
+    return decimals ? `${num.toFixed(1)}%` : `${Math.round(num)}%`;
   }
 
   function applyTheme(theme) {
@@ -105,6 +121,24 @@
     } catch (_) {
       // Ignore storage errors in restricted browser contexts.
     }
+  }
+
+  function setActiveTab(tabName) {
+    activeTab = TABS.includes(tabName) ? tabName : "timeline";
+    const tabMap = {
+      timeline: [tabTimeline, panelTimeline],
+      heatmap: [tabHeatmap, panelHeatmap],
+      priority: [tabPriority, panelPriority],
+    };
+    TABS.forEach((name) => {
+      const [btn, panel] = tabMap[name];
+      const active = name === activeTab;
+      btn.setAttribute("aria-selected", String(active));
+      panel.hidden = !active;
+    });
+    const isTimeline = activeTab === "timeline";
+    jumpLatestBtn.hidden = !isTimeline;
+    colorModeWrap.hidden = !isTimeline;
   }
 
   function renderAuthStatus(auth) {
@@ -133,7 +167,7 @@
     document.getElementById("sum-start-date").textContent = settings.startDate;
     document.getElementById("sum-color-mode").textContent =
       settings.defaultColorMode === "importance"
-        ? "Importance % (Col J)"
+        ? "Importance %"
         : "Learning Efficiency %";
     document.getElementById("sum-hide-ignored").textContent = settings.defaultHideIgnored
       ? "Yes"
@@ -145,25 +179,6 @@
     settingsLoadingMsg.hidden = true;
     settingsLoadError.hidden = true;
     settingsSummaryList.hidden = false;
-  }
-
-  function showDetail(evt, pinned) {
-    if (!evt) {
-      detailBar.innerHTML =
-        `<span class="muted">Hover, click, or focus and press Enter on any bar to inspect session details.</span>`;
-      return;
-    }
-    const effDisplay = evt.learningEfficiency === null ? "N/A" : `${evt.learningEfficiency}%`;
-    const intervalDisplay = evt.interval === null ? "None" : `${evt.interval} days`;
-    detailBar.innerHTML = `
-      <span><strong>Subject:</strong> ${escapeHtml(evt.subject)}</span>
-      <span><strong>Topic:</strong> ${escapeHtml(evt.topic)}</span>
-      <span><strong>Date:</strong> ${escapeHtml(fmtHoverDate(evt.date))}</span>
-      <span><strong>Status:</strong> ${escapeHtml(evt.status)}</span>
-      <span><strong>Learning Efficiency:</strong> ${escapeHtml(effDisplay)}</span>
-      <span><strong>Interval:</strong> ${escapeHtml(intervalDisplay)}</span>
-      <span class="muted">${pinned ? "Pinned (Esc to clear)" : "Hover preview"}</span>
-    `;
   }
 
   function updateSubjectOptions(subjects) {
@@ -186,57 +201,60 @@
     if (!currentDashboard) return;
     const { gantt } = currentDashboard;
     const chosenSubject = subjectFilter.value || "ALL";
-    const visibleTasks =
-      chosenSubject === "ALL"
-        ? gantt.tasks
-        : gantt.tasks.filter((t) => t.subject === chosenSubject);
+    const isImportance = colorMode === "importance";
 
-    eventIndex = new Map();
+    ganttGradientSwatch.classList.toggle("is-importance", isImportance);
+    ganttGradientLabel.textContent = isImportance
+      ? "Studied: 0% low to 100% urgent"
+      : "Studied: 0% low to 100% target met";
+
+    const visibleTasks = gantt.tasks.filter((t) => {
+      if (hideIgnored && t.ignored) return false;
+      if (chosenSubject !== "ALL" && t.subject !== chosenSubject) return false;
+      return true;
+    });
+
     ganttSubtitle.textContent = `${fmtTick(gantt.startDate)} to ${fmtTick(gantt.endDate)} (${gantt.days.length} days)`;
     ganttMeta.textContent = `${visibleTasks.length} topic${visibleTasks.length === 1 ? "" : "s"} shown`;
 
     if (visibleTasks.length === 0) {
       ganttContent.innerHTML = `
         <div class="state-banner">
-          <h3>No SIR events match the current filter</h3>
-          <p>Check your semester start date in Settings, confirm events use SIR colorIds, or reset the Subject filter.</p>
-          <button type="button" class="btn-accent" data-reset-subject="true">Show all subjects</button>
+          <h3>No SIR events match the current filters</h3>
+          <p>Check your semester start date in Settings, uncheck Hide Ignored, or reset the Subject filter.</p>
+          <button type="button" class="btn-accent" data-reset-filters="true">Reset filters</button>
         </div>
       `;
-      showDetail(null, false);
       return;
     }
 
     const bodyRows = visibleTasks
       .map((task) => {
         const byDate = new Map();
-        task.events.forEach((evt) => {
-          byDate.set(evt.date, evt);
-          eventIndex.set(evt.id, evt);
-        });
+        task.events.forEach((evt) => byDate.set(evt.date, evt));
 
         const cells = gantt.days
           .map((iso) => {
             const cls = iso === gantt.today ? "day-cell is-today" : "day-cell";
             const evt = byDate.get(iso);
             if (!evt) return `<td class="${cls}"></td>`;
-            const effText = evt.learningEfficiency === null ? "N/A" : `${evt.learningEfficiency}%`;
-            const intervalText = evt.interval === null ? "None" : `${evt.interval}`;
-            const selectedCls = evt.id === selectedEventId ? "is-selected" : "";
-            const aria = `${evt.subject} ${evt.topic}, ${fmtHoverDate(evt.date)}, ${evt.status}, Learning Efficiency ${effText}, Interval ${evt.interval === null ? "None" : evt.interval + " days"}`;
+            const pctValue = isImportance ? evt.importancePct : evt.learningEfficiency;
+            const bgColor = isImportance ? evt.importanceBgColor : evt.bgColor;
+            const textColor = isImportance ? evt.importanceTextColor : evt.textColor;
+            const pctText = formatPercent(pctValue, false);
+            const intervalText = evt.interval === null ? "-" : `${evt.interval}`;
+            const aria = `${evt.subject} ${evt.topic}, ${iso}, ${pctText}`;
             return `
               <td class="${cls}">
-                <button
-                  type="button"
-                  class="gantt-bar ${selectedCls}"
-                  data-evt-id="${escapeHtml(evt.id)}"
+                <div
+                  class="gantt-bar"
+                  role="img"
                   aria-label="${escapeHtml(aria)}"
-                  title="${escapeHtml(aria)}"
-                  style="background:${escapeHtml(evt.bgColor)};color:${escapeHtml(evt.textColor)};"
+                  style="background:${escapeHtml(bgColor)};color:${escapeHtml(textColor)};"
                 >
-                  <span>${escapeHtml(effText)}</span>
+                  <span>${escapeHtml(pctText)}</span>
                   <span class="bar-sub">${escapeHtml(intervalText)}</span>
-                </button>
+                </div>
               </td>
             `;
           })
@@ -272,41 +290,24 @@
       </div>
     `;
 
-    const pinned = selectedEventId ? eventIndex.get(selectedEventId) : null;
-    if (!pinned) selectedEventId = null;
-    showDetail(pinned, Boolean(pinned));
-
     if (!hasScrolledOnce) {
       hasScrolledOnce = true;
       scrollToLatest();
     }
   }
 
-  function formatRating(val) {
-    if (val === null || val === undefined) return "N/A";
-    const num = Number(val);
-    if (Number.isNaN(num)) return "N/A";
-    return Number.isInteger(num) ? String(num) : num.toFixed(1);
-  }
-
-  function setActiveTab(tabName) {
-    activeTab = tabName === "heatmap" ? "heatmap" : "timeline";
-    const isTimeline = activeTab === "timeline";
-    tabTimeline.setAttribute("aria-selected", String(isTimeline));
-    tabHeatmap.setAttribute("aria-selected", String(!isTimeline));
-    panelTimeline.hidden = !isTimeline;
-    panelHeatmap.hidden = isTimeline;
-    jumpLatestBtn.hidden = !isTimeline;
-  }
-
   function renderHeatmap() {
     if (!currentDashboard || !currentDashboard.heatmap) return;
     const { heatmap } = currentDashboard;
     const chosenSubject = subjectFilter.value || "ALL";
-    const visibleGroups =
-      chosenSubject === "ALL"
-        ? heatmap.subjects
-        : heatmap.subjects.filter((g) => g.subject === chosenSubject);
+
+    const visibleGroups = heatmap.subjects
+      .filter((g) => chosenSubject === "ALL" || g.subject === chosenSubject)
+      .map((g) => ({
+        ...g,
+        rows: hideIgnored ? g.rows.filter((r) => !r.ignored) : g.rows,
+      }))
+      .filter((g) => g.rows.length > 0);
 
     const topicCount = visibleGroups.reduce((sum, g) => sum + g.rows.length, 0);
     heatmapSubtitle.textContent = `Latest ratings on or before ${fmtTick(heatmap.asOfDate)}`;
@@ -315,9 +316,9 @@
     if (visibleGroups.length === 0) {
       heatmapContent.innerHTML = `
         <div class="state-banner">
-          <h3>No mastery ratings match the current filter</h3>
-          <p>Verify your Learning Efficiency sheet has rows on or before today, or reset the Subject filter.</p>
-          <button type="button" class="btn-accent" data-reset-subject="true">Show all subjects</button>
+          <h3>No mastery ratings match the current filters</h3>
+          <p>Uncheck Hide Ignored, verify your Learning Efficiency sheet has rows on or before today, or reset the Subject filter.</p>
+          <button type="button" class="btn-accent" data-reset-filters="true">Reset filters</button>
         </div>
       `;
       return;
@@ -386,38 +387,119 @@
     heatmapContent.innerHTML = `<div class="heatmap-groups">${groupsHtml}</div>`;
   }
 
+  function renderPriority() {
+    if (!currentDashboard || !currentDashboard.priority) return;
+    const chosenSubject = subjectFilter.value || "ALL";
+    const visibleRows = currentDashboard.priority.rows.filter((row) => {
+      if (hideIgnored && row.ignored) return false;
+      if (chosenSubject !== "ALL" && row.subject !== chosenSubject) return false;
+      return true;
+    });
+
+    prioritySubtitle.textContent = "Ranked by Importance % from the Prioritizer sheet";
+    priorityMeta.textContent = `${visibleRows.length} topic${visibleRows.length === 1 ? "" : "s"} shown`;
+
+    if (visibleRows.length === 0) {
+      priorityContent.innerHTML = `
+        <div class="state-banner">
+          <h3>No topics match the current filters</h3>
+          <p>Uncheck Hide Ignored or reset the Subject filter to inspect ranked topics.</p>
+          <button type="button" class="btn-accent" data-reset-filters="true">Reset filters</button>
+        </div>
+      `;
+      return;
+    }
+
+    const rowsHtml = visibleRows
+      .map((row) => {
+        const impText = formatPercent(row.importancePct, true);
+        const effText = formatPercent(row.learningEfficiency, false);
+        const daysText =
+          row.daysSinceLastStudied === null ? "N/A" : `${row.daysSinceLastStudied} days`;
+        const dueText = row.dueDate || "N/A";
+        const subjText = row.subject || "N/A";
+        const statusCls = row.ignored ? "status-pill is-ignored" : "status-pill";
+        const statusText = row.ignored ? "Ignored" : "Active";
+        return `
+          <tr>
+            <td>${escapeHtml(subjText)}</td>
+            <th scope="row">${escapeHtml(row.topic)}</th>
+            <td>
+              <span class="score-chip" style="background:${escapeHtml(row.importanceBgColor)};color:${escapeHtml(row.importanceTextColor)};">${escapeHtml(impText)}</span>
+            </td>
+            <td>
+              <span class="score-chip" style="background:${escapeHtml(row.efficiencyBgColor)};color:${escapeHtml(row.efficiencyTextColor)};">${escapeHtml(effText)}</span>
+            </td>
+            <td>${escapeHtml(daysText)}</td>
+            <td>${escapeHtml(dueText)}</td>
+            <td><span class="${statusCls}">${statusText}</span></td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    priorityContent.innerHTML = `
+      <div class="priority-table-wrap" role="region" aria-label="Priority ranking table" tabindex="0">
+        <table class="heatmap-table">
+          <thead>
+            <tr>
+              <th scope="col">Subject</th>
+              <th scope="col">Topic</th>
+              <th scope="col">Importance %</th>
+              <th scope="col">Learning Efficiency %</th>
+              <th scope="col">Days since studied</th>
+              <th scope="col">Due Date</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderAllViews() {
+    renderGantt();
+    renderHeatmap();
+    renderPriority();
+  }
+
+  function setAllViewBanners(subtitleText, html) {
+    ganttSubtitle.textContent = subtitleText;
+    heatmapSubtitle.textContent = subtitleText;
+    prioritySubtitle.textContent = subtitleText;
+    ganttMeta.textContent = "";
+    heatmapMeta.textContent = "";
+    priorityMeta.textContent = "";
+    ganttContent.innerHTML = html;
+    heatmapContent.innerHTML = html;
+    priorityContent.innerHTML = html;
+  }
+
   async function loadDashboard() {
     refreshBtn.disabled = true;
-    ganttSubtitle.textContent = "Fetching live data...";
-    heatmapSubtitle.textContent = "Fetching live data...";
-    ganttContent.innerHTML = `
-      <div class="state-banner">
-        <h3>Loading study sessions...</h3>
-        <p>Fetching events from Google Calendar and ratings from Learning Efficiency.</p>
-      </div>
-    `;
-    heatmapContent.innerHTML = `
-      <div class="state-banner">
-        <h3>Loading mastery ratings...</h3>
-        <p>Fetching ratings from Learning Efficiency.</p>
-      </div>
-    `;
+    setAllViewBanners(
+      "Fetching live data...",
+      `
+        <div class="state-banner">
+          <h3>Loading study data...</h3>
+          <p>Fetching events from Google Calendar and rows from both sheets.</p>
+        </div>
+      `
+    );
     try {
       const res = await fetch("/api/dashboard");
       const data = await res.json();
       if (res.status === 401) {
-        ganttSubtitle.textContent = "Sign-in required";
-        heatmapSubtitle.textContent = "Sign-in required";
-        ganttMeta.textContent = "";
-        heatmapMeta.textContent = "";
-        const signInBanner = `
-          <div class="state-banner">
-            <h3>Sign in to load your study data</h3>
-            <p>${escapeHtml(data.detail || "Please authorize Google Calendar and Sheets access.")}</p>
-          </div>
-        `;
-        ganttContent.innerHTML = signInBanner;
-        heatmapContent.innerHTML = signInBanner;
+        setAllViewBanners(
+          "Sign-in required",
+          `
+            <div class="state-banner">
+              <h3>Sign in to load your study data</h3>
+              <p>${escapeHtml(data.detail || "Please authorize Google Calendar and Sheets access.")}</p>
+            </div>
+          `
+        );
         await loadAuthStatus();
         return;
       }
@@ -430,22 +512,18 @@
       fetchedAtEl.textContent = Number.isNaN(fetchedDate.getTime())
         ? ""
         : `Updated ${fetchedDate.toLocaleTimeString()}`;
-      renderGantt();
-      renderHeatmap();
+      renderAllViews();
     } catch (err) {
-      ganttSubtitle.textContent = "Load failed";
-      heatmapSubtitle.textContent = "Load failed";
-      ganttMeta.textContent = "";
-      heatmapMeta.textContent = "";
-      const errBanner = `
-        <div class="state-banner">
-          <h3>Could not load study data</h3>
-          <p>${escapeHtml(err.message)}</p>
-          <button type="button" class="btn-accent" data-retry-dashboard="true">Retry</button>
-        </div>
-      `;
-      ganttContent.innerHTML = errBanner;
-      heatmapContent.innerHTML = errBanner;
+      setAllViewBanners(
+        "Load failed",
+        `
+          <div class="state-banner">
+            <h3>Could not load study data</h3>
+            <p>${escapeHtml(err.message)}</p>
+            <button type="button" class="btn-accent" data-retry-dashboard="true">Retry</button>
+          </div>
+        `
+      );
     } finally {
       refreshBtn.disabled = false;
     }
@@ -475,6 +553,10 @@
       const res = await fetch("/api/settings");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       currentSettings = await res.json();
+      colorMode = currentSettings.defaultColorMode;
+      hideIgnored = Boolean(currentSettings.defaultHideIgnored);
+      colorModeToggle.value = colorMode;
+      hideIgnoredToggle.checked = hideIgnored;
       renderSettingsSummary(currentSettings);
     } catch (err) {
       settingsLoadingMsg.hidden = true;
@@ -574,6 +656,10 @@
         throw new Error(msg);
       }
       currentSettings = data;
+      colorMode = data.defaultColorMode;
+      hideIgnored = Boolean(data.defaultHideIgnored);
+      colorModeToggle.value = colorMode;
+      hideIgnoredToggle.checked = hideIgnored;
       renderSettingsSummary(currentSettings);
       closeSettingsModal();
       hasScrolledOnce = false;
@@ -587,6 +673,19 @@
     }
   }
 
+  function handleViewContainerClick(event) {
+    if (event.target.closest("[data-retry-dashboard]")) {
+      loadDashboard();
+      return;
+    }
+    if (event.target.closest("[data-reset-filters]")) {
+      subjectFilter.value = "ALL";
+      hideIgnored = false;
+      hideIgnoredToggle.checked = false;
+      renderAllViews();
+    }
+  }
+
   themeToggle.addEventListener("click", () => {
     const current = document.documentElement.getAttribute("data-theme");
     applyTheme(current === "dark" ? "light" : "dark");
@@ -594,67 +693,36 @@
 
   tabTimeline.addEventListener("click", () => setActiveTab("timeline"));
   tabHeatmap.addEventListener("click", () => setActiveTab("heatmap"));
+  tabPriority.addEventListener("click", () => setActiveTab("priority"));
   tabList.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const next = activeTab === "timeline" ? "heatmap" : "timeline";
+    const idx = TABS.indexOf(activeTab);
+    const nextIdx = (idx + (event.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+    const next = TABS[nextIdx];
     setActiveTab(next);
-    (next === "timeline" ? tabTimeline : tabHeatmap).focus();
+    ({ timeline: tabTimeline, heatmap: tabHeatmap, priority: tabPriority })[next].focus();
+  });
+
+  colorModeToggle.addEventListener("change", () => {
+    colorMode = colorModeToggle.value;
+    renderGantt();
+  });
+
+  hideIgnoredToggle.addEventListener("change", () => {
+    hideIgnored = hideIgnoredToggle.checked;
+    renderAllViews();
   });
 
   loginBtn.addEventListener("click", handleLogin);
   authCardLoginBtn.addEventListener("click", handleLogin);
   refreshBtn.addEventListener("click", loadDashboard);
   jumpLatestBtn.addEventListener("click", scrollToLatest);
-  subjectFilter.addEventListener("change", () => {
-    selectedEventId = null;
-    renderGantt();
-    renderHeatmap();
-  });
+  subjectFilter.addEventListener("change", renderAllViews);
 
-  heatmapContent.addEventListener("click", (event) => {
-    if (event.target.closest("[data-retry-dashboard]")) {
-      loadDashboard();
-      return;
-    }
-    if (event.target.closest("[data-reset-subject]")) {
-      subjectFilter.value = "ALL";
-      selectedEventId = null;
-      renderGantt();
-      renderHeatmap();
-    }
-  });
-
-  ganttContent.addEventListener("mouseover", (event) => {
-    const btn = event.target.closest("[data-evt-id]");
-    if (!btn || selectedEventId) return;
-    showDetail(eventIndex.get(btn.getAttribute("data-evt-id")), false);
-  });
-
-  ganttContent.addEventListener("mouseout", (event) => {
-    const btn = event.target.closest("[data-evt-id]");
-    if (!btn || selectedEventId) return;
-    showDetail(null, false);
-  });
-
-  ganttContent.addEventListener("click", (event) => {
-    if (event.target.closest("[data-retry-dashboard]")) {
-      loadDashboard();
-      return;
-    }
-    if (event.target.closest("[data-reset-subject]")) {
-      subjectFilter.value = "ALL";
-      selectedEventId = null;
-      renderGantt();
-      renderHeatmap();
-      return;
-    }
-    const btn = event.target.closest("[data-evt-id]");
-    if (!btn) return;
-    const id = btn.getAttribute("data-evt-id");
-    selectedEventId = selectedEventId === id ? null : id;
-    renderGantt();
-  });
+  ganttContent.addEventListener("click", handleViewContainerClick);
+  heatmapContent.addEventListener("click", handleViewContainerClick);
+  priorityContent.addEventListener("click", handleViewContainerClick);
 
   settingsBtn.addEventListener("click", openSettingsModal);
   summarySettingsBtn.addEventListener("click", openSettingsModal);
@@ -668,13 +736,8 @@
   settingsForm.addEventListener("submit", handleSettingsSubmit);
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      if (!settingsModal.hidden) {
-        closeSettingsModal();
-      } else if (selectedEventId) {
-        selectedEventId = null;
-        renderGantt();
-      }
+    if (event.key === "Escape" && !settingsModal.hidden) {
+      closeSettingsModal();
     }
   });
 
@@ -685,6 +748,7 @@
     savedTheme = "dark";
   }
   applyTheme(savedTheme);
+  setActiveTab("timeline");
 
   (async () => {
     await loadSettings();
@@ -692,16 +756,15 @@
     if (connected) {
       await loadDashboard();
     } else {
-      ganttSubtitle.textContent = "Sign-in required";
-      heatmapSubtitle.textContent = "Sign-in required";
-      const signInMsg = `
-        <div class="state-banner">
-          <h3>Connect your Google account to view your study data</h3>
-          <p>Use the Sign in with Google button above to authorize Calendar and Sheets access.</p>
-        </div>
-      `;
-      ganttContent.innerHTML = signInMsg;
-      heatmapContent.innerHTML = signInMsg;
+      setAllViewBanners(
+        "Sign-in required",
+        `
+          <div class="state-banner">
+            <h3>Connect your Google account to view your study data</h3>
+            <p>Use the Sign in with Google button above to authorize Calendar and Sheets access.</p>
+          </div>
+        `
+      );
     }
   })();
 })();

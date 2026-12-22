@@ -457,6 +457,26 @@ details[open] > .panel-summary {
   background: #616161;
 }
 
+.toolbar-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.toolbar-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
 .gradient-swatch {
   width: 72px;
   height: 14px;
@@ -464,6 +484,10 @@ details[open] > .panel-summary {
   border: 1px solid #000000;
   background: linear-gradient(90deg, rgb(213, 0, 0) 0%, rgb(246, 191, 38) 50%, rgb(11, 128, 67) 100%);
   flex-shrink: 0;
+}
+
+.gradient-swatch.is-importance {
+  background: linear-gradient(90deg, rgb(11, 128, 67) 0%, rgb(246, 191, 38) 50%, rgb(213, 0, 0) 100%);
 }
 
 /* Scrollable Gantt grid (overflow contained here, never page-wide) */
@@ -543,20 +567,6 @@ details[open] > .panel-summary {
   vertical-align: middle;
 }
 
-.gantt-bar:hover:not(:disabled) {
-  outline: 2px solid var(--text);
-  outline-offset: -1px;
-  filter: none;
-  position: relative;
-  z-index: 4;
-}
-
-.gantt-bar.is-selected {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus-ring);
-  position: relative;
-  z-index: 5;
-}
-
 .bar-sub {
   font-size: 0.68rem;
   font-weight: 600;
@@ -602,17 +612,24 @@ details[open] > .panel-summary {
   font-weight: 700;
 }
 
-.detail-bar {
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.9rem;
-  min-height: 50px;
+.priority-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-elevated);
+}
+
+.status-pill.is-ignored {
+  color: var(--text-muted);
 }
 
 .state-banner {

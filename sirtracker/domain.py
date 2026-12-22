@@ -26,9 +26,12 @@ class GanttEvent(BaseModel):
     date: str
     status: Literal["Future", "Studied"]
     learningEfficiency: int | None
+    importancePct: float | None = None
     interval: int | None
     bgColor: str
     textColor: str
+    importanceBgColor: str = "#616161"
+    importanceTextColor: str = "#FFFFFF"
     colorId: str
 
 
@@ -38,6 +41,8 @@ class GanttTask(BaseModel):
     topic: str
     taskLabel: str
     daysSinceLastStudied: int | None
+    ignored: bool = False
+    importancePct: float | None = None
     events: list[GanttEvent]
 
 
@@ -67,6 +72,7 @@ class HeatmapTopicRow(BaseModel):
     learningEfficiency: int | None
     efficiencyBgColor: str
     efficiencyTextColor: str
+    ignored: bool = False
 
 
 class HeatmapSubjectGroup(BaseModel):
@@ -80,12 +86,42 @@ class HeatmapViewModel(BaseModel):
     subjects: list[HeatmapSubjectGroup]
 
 
+class PriorityRow(BaseModel):
+    key: str
+    subject: str
+    topic: str
+    importancePct: float | None
+    importanceBgColor: str
+    importanceTextColor: str
+    learningEfficiency: int | None
+    efficiencyBgColor: str
+    efficiencyTextColor: str
+    daysSinceLastStudied: int | None
+    dueDate: str | None
+    ignored: bool
+
+
+class PriorityViewModel(BaseModel):
+    rows: list[PriorityRow]
+
+
 class DashboardResponse(BaseModel):
     gantt: GanttViewModel
     heatmap: HeatmapViewModel
+    priority: PriorityViewModel
     subjects: list[str]
     config: AppSettings
     fetchedAt: str
+
+
+@dataclass(frozen=True)
+class PrioritizerRecord:
+    row_number: int
+    topic: str
+    studied_date: date | None
+    due_date: date | None
+    low_mastery: int | None
+    importance_pct: float | None
 
 
 @dataclass(frozen=True)
@@ -148,6 +184,60 @@ def _parse_float(raw: str) -> float | None:
         return float(text)
     except ValueError:
         return None
+
+
+def _parse_int(raw: str) -> int | None:
+    val = _parse_float(raw)
+    if val is None:
+        return None
+    return int(round(val))
+
+
+def _parse_percent(raw: str) -> float | None:
+    text = (raw or "").strip()
+    if not text or text.startswith("#") or text.startswith("Err:"):
+        return None
+    if text.endswith("%"):
+        val = _parse_float(text[:-1])
+        return round(val, 1) if val is not None else None
+    val = _parse_float(text)
+    if val is None:
+        return None
+    if 0 < val <= 1.0:
+        val *= 100.0
+    return round(val, 1)
+
+
+def parse_prioritizer_sheet(
+    rows: list[list[str]],
+) -> tuple[dict[str, PrioritizerRecord], set[str]]:
+    if not rows or len(rows) < 2:
+        return {}, set()
+
+    records: dict[str, PrioritizerRecord] = {}
+    ignored_topics: set[str] = set()
+
+    for row_number, raw_row in enumerate(rows[1:], start=3):
+        padded = list(raw_row) + [""] * max(0, 15 - len(raw_row))
+
+        ignored_name = padded[14].strip()
+        if ignored_name:
+            ignored_topics.add(ignored_name.lower())
+
+        topic = padded[0].strip()
+        if not topic or topic.startswith("#") or topic.startswith("Err:"):
+            continue
+
+        records[topic.lower()] = PrioritizerRecord(
+            row_number=row_number,
+            topic=topic,
+            studied_date=parse_sheet_date(padded[1]),
+            due_date=parse_sheet_date(padded[2]),
+            low_mastery=_parse_int(padded[3]),
+            importance_pct=_parse_percent(padded[9]),
+        )
+
+    return records, ignored_topics
 
 
 def parse_learning_efficiency_sheet(
@@ -260,22 +350,31 @@ def _pick_readable_text(rgb: tuple[int, int, int]) -> str:
     return "#FFFFFF" if white_cr >= black_cr else "#000000"
 
 
-def compute_bar_color(efficiency: int | None, status: str) -> tuple[str, str]:
+def compute_bar_color(
+    efficiency: float | int | None,
+    status: str,
+    mode: Literal["efficiency", "importance"] = "efficiency",
+) -> tuple[str, str]:
     if status == "Future":
         return "#E67C73", "#000000"
     if efficiency is None:
         return "#616161", "#FFFFFF"
 
-    clamped = max(0, min(100, efficiency))
-    c0 = (213, 0, 0)      # Tomato
-    c50 = (246, 191, 38)  # Banana
-    c100 = (11, 128, 67)  # Basil
+    clamped = max(0.0, min(100.0, float(efficiency)))
+    if mode == "importance":
+        c0 = (11, 128, 67)
+        c50 = (246, 191, 38)
+        c100 = (213, 0, 0)
+    else:
+        c0 = (213, 0, 0)
+        c50 = (246, 191, 38)
+        c100 = (11, 128, 67)
 
-    if clamped <= 50:
+    if clamped <= 50.0:
         ratio = clamped / 50.0
         start, end = c0, c50
     else:
-        ratio = (clamped - 50) / 50.0
+        ratio = (clamped - 50.0) / 50.0
         start, end = c50, c100
 
     r = int(round(start[0] + (end[0] - start[0]) * ratio))
@@ -287,7 +386,9 @@ def compute_bar_color(efficiency: int | None, status: str) -> tuple[str, str]:
 def build_heatmap(
     records_by_key: dict[tuple[str, str], list[EfficiencyRecord]],
     today: date,
+    ignored_topics: set[str] | None = None,
 ) -> HeatmapViewModel:
+    ignored_set = ignored_topics or set()
     groups: dict[str, tuple[str, list[HeatmapTopicRow]]] = {}
 
     for key, records in records_by_key.items():
@@ -304,7 +405,7 @@ def build_heatmap(
         for idx in range(4):
             raw_partial = latest.partials[idx]
             partial_pct = round(raw_partial) if raw_partial is not None else None
-            bg, txt = compute_bar_color(partial_pct, "Studied")
+            bg, txt = compute_bar_color(partial_pct, "Studied", mode="efficiency")
             cells.append(
                 HeatmapCell(
                     masteryLevel=idx + 1,
@@ -316,7 +417,7 @@ def build_heatmap(
                 )
             )
 
-        eff_bg, eff_txt = compute_bar_color(latest.efficiency, "Studied")
+        eff_bg, eff_txt = compute_bar_color(latest.efficiency, "Studied", mode="efficiency")
         row = HeatmapTopicRow(
             key=f"{key[0]}::{key[1]}",
             subject=latest.subject,
@@ -326,6 +427,7 @@ def build_heatmap(
             learningEfficiency=latest.efficiency,
             efficiencyBgColor=eff_bg,
             efficiencyTextColor=eff_txt,
+            ignored=(key[1] in ignored_set),
         )
         subj_key = key[0]
         if subj_key not in groups:
@@ -349,15 +451,99 @@ def build_heatmap(
     return HeatmapViewModel(asOfDate=today.isoformat(), subjects=subject_groups)
 
 
+def build_priority(
+    gantt_tasks: list[GanttTask],
+    heatmap: HeatmapViewModel,
+    prioritizer_by_topic: dict[str, PrioritizerRecord],
+    ignored_topics: set[str],
+) -> PriorityViewModel:
+    entries: dict[str, dict[str, Any]] = {}
+    matched_topics: set[str] = set()
+
+    for task in gantt_tasks:
+        entries[task.key] = {
+            "key": task.key,
+            "subject": task.subject,
+            "topic": task.topic,
+            "learningEfficiency": None,
+            "daysSinceLastStudied": task.daysSinceLastStudied,
+        }
+        matched_topics.add(task.topic.strip().lower())
+
+    for group in heatmap.subjects:
+        for row in group.rows:
+            if row.key not in entries:
+                entries[row.key] = {
+                    "key": row.key,
+                    "subject": row.subject,
+                    "topic": row.topic,
+                    "learningEfficiency": row.learningEfficiency,
+                    "daysSinceLastStudied": None,
+                }
+            else:
+                entries[row.key]["learningEfficiency"] = row.learningEfficiency
+            matched_topics.add(row.topic.strip().lower())
+
+    for topic_l, prio in prioritizer_by_topic.items():
+        if topic_l not in matched_topics:
+            key = f"::{topic_l}"
+            entries[key] = {
+                "key": key,
+                "subject": "",
+                "topic": prio.topic,
+                "learningEfficiency": None,
+                "daysSinceLastStudied": None,
+            }
+
+    priority_rows: list[PriorityRow] = []
+    for item in entries.values():
+        topic_l = item["topic"].strip().lower()
+        prio = prioritizer_by_topic.get(topic_l)
+        imp_pct = prio.importance_pct if prio is not None else None
+        due_date = prio.due_date.isoformat() if (prio is not None and prio.due_date is not None) else None
+        imp_bg, imp_txt = compute_bar_color(imp_pct, "Studied", mode="importance")
+        eff_bg, eff_txt = compute_bar_color(item["learningEfficiency"], "Studied", mode="efficiency")
+        priority_rows.append(
+            PriorityRow(
+                key=item["key"],
+                subject=item["subject"],
+                topic=item["topic"],
+                importancePct=imp_pct,
+                importanceBgColor=imp_bg,
+                importanceTextColor=imp_txt,
+                learningEfficiency=item["learningEfficiency"],
+                efficiencyBgColor=eff_bg,
+                efficiencyTextColor=eff_txt,
+                daysSinceLastStudied=item["daysSinceLastStudied"],
+                dueDate=due_date,
+                ignored=(topic_l in ignored_topics),
+            )
+        )
+
+    priority_rows.sort(
+        key=lambda r: (
+            r.importancePct is None,
+            -(r.importancePct if r.importancePct is not None else 0.0),
+            r.subject.lower(),
+            r.topic.lower(),
+        )
+    )
+    return PriorityViewModel(rows=priority_rows)
+
+
 def build_dashboard(
     calendar_events: list[dict[str, Any]],
     le_sheet_rows: list[list[str]],
     settings: AppSettings,
     today: date,
     fetched_at: str,
+    prioritizer_sheet_rows: list[list[str]] | None = None,
 ) -> DashboardResponse:
     records_by_key = parse_learning_efficiency_sheet(le_sheet_rows)
-    heatmap = build_heatmap(records_by_key, today)
+    prioritizer_by_topic, ignored_topics = parse_prioritizer_sheet(
+        prioritizer_sheet_rows or []
+    )
+    heatmap = build_heatmap(records_by_key, today, ignored_topics=ignored_topics)
 
     grouped_events: dict[
         tuple[str, str],
@@ -402,13 +588,18 @@ def build_dashboard(
             else f"{display_subject} {display_topic} [N/A]"
         )
 
+        prio = prioritizer_by_topic.get(key[1])
+        topic_importance = prio.importance_pct if prio is not None else None
+        topic_ignored = key[1] in ignored_topics
+
         gantt_events: list[GanttEvent] = []
         prev_date: date | None = None
         for event_id, ev_date, status, color_id in raw_items:
             interval = None if prev_date is None else (ev_date - prev_date).days
             prev_date = ev_date
             eff = lookup_efficiency(records_by_key, display_subject, display_topic, ev_date)
-            bg_color, text_color = compute_bar_color(eff, status)
+            bg_color, text_color = compute_bar_color(eff, status, mode="efficiency")
+            imp_bg, imp_txt = compute_bar_color(topic_importance, status, mode="importance")
             gantt_events.append(
                 GanttEvent(
                     id=event_id,
@@ -417,9 +608,12 @@ def build_dashboard(
                     date=ev_date.isoformat(),
                     status=status,
                     learningEfficiency=eff,
+                    importancePct=topic_importance,
                     interval=interval,
                     bgColor=bg_color,
                     textColor=text_color,
+                    importanceBgColor=imp_bg,
+                    importanceTextColor=imp_txt,
                     colorId=color_id,
                 )
             )
@@ -431,6 +625,8 @@ def build_dashboard(
                 topic=display_topic,
                 taskLabel=task_label,
                 daysSinceLastStudied=days_since,
+                ignored=topic_ignored,
+                importancePct=topic_importance,
                 events=gantt_events,
             )
         )
@@ -450,6 +646,7 @@ def build_dashboard(
         subjects_set.setdefault(group.subject.lower(), group.subject)
 
     subjects = [subjects_set[k] for k in sorted(subjects_set.keys())]
+    priority = build_priority(tasks, heatmap, prioritizer_by_topic, ignored_topics)
 
     return DashboardResponse(
         gantt=GanttViewModel(
@@ -460,6 +657,7 @@ def build_dashboard(
             tasks=tasks,
         ),
         heatmap=heatmap,
+        priority=priority,
         subjects=subjects,
         config=settings,
         fetchedAt=fetched_at,
