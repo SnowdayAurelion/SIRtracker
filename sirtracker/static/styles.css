@@ -60,7 +60,9 @@ input {
   caret-color: var(--accent);
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -290,11 +292,11 @@ button:active:not(:disabled) {
   background: var(--surface-elevated);
 }
 
-details[open] > .panel-summary::after {
+details[open]>.panel-summary::after {
   transform: translateY(2px) rotate(-135deg);
 }
 
-details[open] > .panel-summary {
+details[open]>.panel-summary {
   border-bottom: 1px solid var(--border);
 }
 
@@ -695,6 +697,48 @@ details[open] > .panel-summary {
   text-overflow: ellipsis;
 }
 
+.task-cell-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-align: right;
+}
+
+.task-cell-btn:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+}
+
+.task-label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-count-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
 .gantt-table td.day-cell {
   width: var(--day-w);
   min-width: var(--day-w);
@@ -730,6 +774,33 @@ details[open] > .panel-summary {
   vertical-align: middle;
   overflow: hidden;
   white-space: nowrap;
+  position: relative;
+}
+
+.gantt-bar.has-note::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+button.gantt-bar {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.gantt-bar:hover:not(:disabled) {
+  filter: brightness(1.08);
+  border-color: var(--focus-ring);
+}
+
+button.gantt-bar:active:not(:disabled) {
+  transform: none;
 }
 
 .bar-sub {
@@ -808,6 +879,10 @@ details[open] > .panel-summary {
   font-size: 0;
   color: transparent !important;
   border-color: rgba(0, 0, 0, 0.35);
+}
+
+.gantt-scroll[data-zoom="macro"] .gantt-bar.has-note::after {
+  display: none;
 }
 
 .gantt-scroll[data-zoom="overview"] .day-cell:not(.is-week-start):not(.is-month-start):not(.is-today) {
@@ -1048,8 +1123,204 @@ details[open] > .panel-summary {
   border-top: 1px solid var(--border);
 }
 
+/* Obsidian note preview modal */
+.obsidian-dialog {
+  max-width: 780px;
+}
+
+.obsidian-modal-header {
+  flex-wrap: wrap;
+}
+
+.obsidian-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.obsidian-modal-footer {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.obsidian-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.obsidian-switcher-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.obsidian-pill {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  border-radius: 999px;
+}
+
+.obsidian-pill[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.obsidian-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.obsidian-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.obsidian-markdown {
+  line-height: 1.6;
+  font-size: 0.94rem;
+  word-wrap: break-word;
+}
+
+.obsidian-markdown> :first-child {
+  margin-top: 0;
+}
+
+.obsidian-markdown> :last-child {
+  margin-bottom: 0;
+}
+
+.obsidian-markdown p {
+  margin: 0 0 10px 0;
+}
+
+.obsidian-markdown h3,
+.obsidian-markdown h4,
+.obsidian-markdown h5,
+.obsidian-markdown h6 {
+  margin: 14px 0 6px 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.obsidian-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+.obsidian-markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+}
+
+.obsidian-list {
+  margin: 6px 0 10px 0;
+  padding-left: 22px;
+}
+
+.obsidian-task-item {
+  list-style: none;
+  margin-left: -18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.obsidian-task-item input[type="checkbox"] {
+  margin-top: 4px;
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  accent-color: var(--accent);
+  opacity: 1;
+}
+
+.obsidian-task-item.is-checked span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.obsidian-wikilink {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.obsidian-embed-btn {
+  display: inline;
+  min-height: 0;
+  padding: 1px 6px;
+  font-size: 0.88em;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.obsidian-math {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--text);
+}
+
+.obsidian-math-block {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.obsidian-math-block code {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
   }
@@ -1059,21 +1330,26 @@ details[open] > .panel-summary {
   .app-shell {
     padding: 12px;
   }
+
   .header-actions {
     width: 100%;
   }
+
   .header-actions button {
     flex: 1 1 auto;
     justify-content: center;
   }
+
   .header-actions .status-badge {
     width: 100%;
     min-height: 32px;
     padding: 0 2px;
   }
+
   .tab-group {
     width: 100%;
   }
+
   .tab-btn {
     flex: 1 1 0;
     min-height: var(--tap-min);
@@ -1081,10 +1357,12 @@ details[open] > .panel-summary {
     font-size: 0.85rem;
     text-align: center;
   }
+
   .toolbar {
     width: 100%;
     gap: 8px;
   }
+
   .gantt-table th.task-cell,
   .gantt-table tfoot th.axis-corner {
     min-width: 185px;

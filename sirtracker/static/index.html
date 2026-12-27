@@ -194,6 +194,14 @@
               <dt>Prioritizer Sheet ID</dt>
               <dd id="sum-prio-sheet-id" class="mono-wrap">-</dd>
             </div>
+            <div class="summary-item summary-wide">
+              <dt>Obsidian vault folder</dt>
+              <dd id="sum-obsidian-vault" class="mono-wrap">Not configured</dd>
+            </div>
+            <div class="summary-item summary-wide">
+              <dt>Obsidian study sessions folder</dt>
+              <dd id="sum-obsidian-subpath" class="mono-wrap">-</dd>
+            </div>
           </dl>
         </div>
       </details>
@@ -230,6 +238,14 @@
             <input type="text" id="input-prio-sheet-id" name="prioritizerSheetId" required>
           </div>
           <div class="field">
+            <label for="input-obsidian-vault-path">Obsidian vault folder (optional)</label>
+            <input type="text" id="input-obsidian-vault-path" name="obsidianVaultPath" placeholder="C:\Users\...\Obsidian Vault">
+          </div>
+          <div class="field">
+            <label for="input-obsidian-subpath">Study Sessions subfolder</label>
+            <input type="text" id="input-obsidian-subpath" name="obsidianStudySessionsSubpath" placeholder="Concordia/Study Sessions">
+          </div>
+          <div class="field">
             <label for="input-color-mode">Default Gantt color mode</label>
             <select id="input-color-mode" name="defaultColorMode">
               <option value="importance">Importance %</option>
@@ -264,6 +280,29 @@
       <div class="modal-footer">
         <button type="button" id="sync-cancel-btn">Cancel</button>
         <button type="button" id="sync-apply-btn" class="btn-accent" hidden>Apply updates</button>
+      </div>
+    </div>
+  </div>
+  <div id="obsidian-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="obsidian-modal-title" hidden>
+    <div class="modal-dialog obsidian-dialog">
+      <div class="modal-header obsidian-modal-header">
+        <h2 id="obsidian-modal-title">Study Session Note</h2>
+        <div class="obsidian-header-actions">
+          <a id="obsidian-open-link" class="btn-link btn-accent" href="#" hidden>Open in Obsidian</a>
+          <button type="button" id="obsidian-close-btn" aria-label="Close note preview">Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="obsidian-switcher" class="obsidian-switcher" role="group" aria-label="Session notes" hidden></div>
+        <div id="obsidian-meta-strip" class="obsidian-meta-strip" hidden></div>
+        <div id="obsidian-modal-error" class="inline-alert" role="alert" hidden></div>
+        <div id="obsidian-note-body" class="obsidian-markdown" aria-live="polite">
+          <p class="muted">Select a session note to preview.</p>
+        </div>
+      </div>
+      <div class="modal-footer obsidian-modal-footer">
+        <span class="muted">Read-only preview from local Obsidian vault</span>
+        <button type="button" id="obsidian-footer-close-btn">Close</button>
       </div>
     </div>
   </div>

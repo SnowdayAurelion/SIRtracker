@@ -88,8 +88,21 @@
   const inputCalendarId = document.getElementById("input-calendar-id");
   const inputLeSheetId = document.getElementById("input-le-sheet-id");
   const inputPrioSheetId = document.getElementById("input-prio-sheet-id");
+  const inputObsidianVaultPath = document.getElementById("input-obsidian-vault-path");
+  const inputObsidianSubpath = document.getElementById("input-obsidian-subpath");
   const inputColorMode = document.getElementById("input-color-mode");
   const inputHideIgnored = document.getElementById("input-hide-ignored");
+
+  const obsidianModal = document.getElementById("obsidian-modal");
+  const obsidianModalTitle = document.getElementById("obsidian-modal-title");
+  const obsidianOpenLink = document.getElementById("obsidian-open-link");
+  const obsidianCloseBtn = document.getElementById("obsidian-close-btn");
+  const obsidianFooterCloseBtn = document.getElementById("obsidian-footer-close-btn");
+  const obsidianSwitcher = document.getElementById("obsidian-switcher");
+  const obsidianMetaStrip = document.getElementById("obsidian-meta-strip");
+  const obsidianModalError = document.getElementById("obsidian-modal-error");
+  const obsidianNoteBody = document.getElementById("obsidian-note-body");
+  let obsidianRequestToken = 0;
 
   const themeToggle = document.getElementById("theme-toggle");
 
@@ -202,6 +215,10 @@
     document.getElementById("sum-calendar-id").textContent = settings.calendarId;
     document.getElementById("sum-le-sheet-id").textContent = settings.learningEfficiencySheetId;
     document.getElementById("sum-prio-sheet-id").textContent = settings.prioritizerSheetId;
+    document.getElementById("sum-obsidian-vault").textContent =
+      settings.obsidianVaultPath || "Not configured";
+    document.getElementById("sum-obsidian-subpath").textContent =
+      settings.obsidianStudySessionsSubpath || "(Vault root)";
 
     settingsLoadingMsg.hidden = true;
     settingsLoadError.hidden = true;
@@ -317,7 +334,20 @@
     });
 
     ganttSubtitle.textContent = `${fmtTick(gantt.startDate)} to ${fmtTick(gantt.endDate)} (${gantt.days.length} days)`;
-    ganttMeta.textContent = `${visibleTasks.length} topic${visibleTasks.length === 1 ? "" : "s"} shown`;
+    const metaParts = [
+      `${visibleTasks.length} topic${visibleTasks.length === 1 ? "" : "s"} shown`,
+    ];
+    const obsStatus = currentDashboard.obsidian;
+    if (obsStatus && obsStatus.configured) {
+      if (obsStatus.available) {
+        metaParts.push(
+          `${obsStatus.matchedEvents} session${obsStatus.matchedEvents === 1 ? "" : "s"} linked`
+        );
+      } else {
+        metaParts.push("Obsidian vault unavailable");
+      }
+    }
+    ganttMeta.textContent = metaParts.join(" · ");
 
     if (visibleTasks.length === 0) {
       ganttContent.innerHTML = `
@@ -347,6 +377,27 @@
             const textColor = isImportance ? evt.importanceTextColor : evt.textColor;
             const pctText = formatPercent(pctValue, false);
             const intervalText = evt.interval === null ? "-" : `${evt.interval}`;
+            const notes = Array.isArray(evt.obsidianNotes) ? evt.obsidianNotes : [];
+            if (notes.length > 0) {
+              const allNoteNames = notes.map((n) => n.noteName).join(", ");
+              const aria = `${evt.subject} ${evt.topic}, ${iso}, ${pctText}, Obsidian note: ${allNoteNames}`;
+              return `
+                <td class="${cellCls}">
+                  <button
+                    type="button"
+                    class="gantt-bar has-note"
+                    data-task-key="${escapeHtml(task.key)}"
+                    data-event-date="${escapeHtml(iso)}"
+                    title="${escapeHtml(`${allNoteNames} · Click to preview`)}"
+                    aria-label="${escapeHtml(aria)}"
+                    style="background:${escapeHtml(bgColor)};color:${escapeHtml(textColor)};"
+                  >
+                    <span>${escapeHtml(pctText)}</span>
+                    <span class="bar-sub">${escapeHtml(intervalText)}</span>
+                  </button>
+                </td>
+              `;
+            }
             const aria = `${evt.subject} ${evt.topic}, ${iso}, ${pctText}`;
             return `
               <td class="${cellCls}">
@@ -364,9 +415,15 @@
           })
           .join("");
 
+        const topicNotes = Array.isArray(task.obsidianNotes) ? task.obsidianNotes : [];
+        const taskHeaderHtml =
+          topicNotes.length > 0
+            ? `<th scope="row" class="task-cell" title="${escapeHtml(task.taskLabel)}"><button type="button" class="task-cell-btn" data-topic-notes-key="${escapeHtml(task.key)}" title="${escapeHtml(`Browse ${topicNotes.length} Obsidian note${topicNotes.length === 1 ? "" : "s"} for ${task.subject} ${task.topic}`)}"><span class="task-label-text">${escapeHtml(task.taskLabel)}</span><span class="note-count-badge" aria-hidden="true">${topicNotes.length}</span></button></th>`
+            : `<th scope="row" class="task-cell" title="${escapeHtml(task.taskLabel)}">${escapeHtml(task.taskLabel)}</th>`;
+
         return `
           <tr>
-            <th scope="row" class="task-cell" title="${escapeHtml(task.taskLabel)}">${escapeHtml(task.taskLabel)}</th>
+            ${taskHeaderHtml}
             ${cells}
           </tr>
         `;
@@ -874,6 +931,8 @@
       inputCalendarId.value = currentSettings.calendarId;
       inputLeSheetId.value = currentSettings.learningEfficiencySheetId;
       inputPrioSheetId.value = currentSettings.prioritizerSheetId;
+      inputObsidianVaultPath.value = currentSettings.obsidianVaultPath || "";
+      inputObsidianSubpath.value = currentSettings.obsidianStudySessionsSubpath || "";
       inputColorMode.value = currentSettings.defaultColorMode;
       inputHideIgnored.checked = Boolean(currentSettings.defaultHideIgnored);
     }
@@ -900,6 +959,8 @@
       calendarId: inputCalendarId.value.trim(),
       learningEfficiencySheetId: inputLeSheetId.value.trim(),
       prioritizerSheetId: inputPrioSheetId.value.trim(),
+      obsidianVaultPath: inputObsidianVaultPath.value.trim(),
+      obsidianStudySessionsSubpath: inputObsidianSubpath.value.trim(),
       defaultColorMode: inputColorMode.value,
       defaultHideIgnored: inputHideIgnored.checked,
     };
@@ -944,6 +1005,258 @@
     }
   }
 
+  function formatDuration(minutes) {
+    if (minutes === null || minutes === undefined || Number.isNaN(Number(minutes))) return null;
+    const total = Math.round(Number(minutes));
+    if (total <= 0) return null;
+    const hrs = Math.floor(total / 60);
+    const mins = total % 60;
+    if (hrs === 0) return `${mins}m`;
+    if (mins === 0) return `${hrs}h`;
+    return `${hrs}h ${mins}m`;
+  }
+
+  function renderInlineMarkdown(escapedText, embedMap) {
+    let out = escapedText;
+    // Inline code first via placeholders so formatting inside code stays literal
+    const codeTokens = [];
+    out = out.replace(/`([^`]+)`/g, (_, code) => {
+      const idx = codeTokens.length;
+      codeTokens.push(`<code>${code}</code>`);
+      return `\u0000CODE${idx}\u0000`;
+    });
+
+    // Embedded wikilinks: ![[Note]] or [[Note|Alias]]
+    out = out.replace(/(!?)\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g, (_, bang, target, alias) => {
+      const cleanTarget = target.trim();
+      const label = (alias ? alias.trim() : cleanTarget) || cleanTarget;
+      const resolved = embedMap.get(cleanTarget.toLowerCase());
+      if (resolved) {
+        const prefix = bang ? "Embedded: " : "";
+        return `<button type="button" class="obsidian-embed-btn" data-embed-path="${escapeHtml(resolved.relativePath)}" data-embed-name="${escapeHtml(resolved.noteName)}">${prefix}${label}</button>`;
+      }
+      return `<span class="obsidian-wikilink">${label}</span>`;
+    });
+
+    // Inline math $...$
+    out = out.replace(/\$([^$\n]+)\$/g, (_, expr) => `<span class="obsidian-math">${expr}</span>`);
+    // Bold **text**
+    out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    // Italic *text*
+    out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+
+    // Restore inline code
+    out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)] || "");
+    return out;
+  }
+
+  function renderObsidianMarkdown(markdown, embeddedNotes) {
+    const embedMap = new Map();
+    (embeddedNotes || []).forEach((item) => {
+      embedMap.set(item.noteName.toLowerCase(), item);
+    });
+
+    const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+    const html = [];
+    let listTag = null;
+    let inMathBlock = false;
+    let mathLines = [];
+
+    function closeList() {
+      if (listTag) {
+        html.push(`</${listTag}>`);
+        listTag = null;
+      }
+    }
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+
+      if (trimmed === "$$") {
+        if (inMathBlock) {
+          html.push(`<pre class="obsidian-math-block"><code>${escapeHtml(mathLines.join("\n"))}</code></pre>`);
+          mathLines = [];
+          inMathBlock = false;
+        } else {
+          closeList();
+          inMathBlock = true;
+        }
+        continue;
+      }
+      if (inMathBlock) {
+        mathLines.push(rawLine);
+        continue;
+      }
+
+      if (!trimmed) {
+        closeList();
+        continue;
+      }
+
+      if (/^---+$/.test(trimmed)) {
+        closeList();
+        html.push("<hr>");
+        continue;
+      }
+
+      const headingMatch = rawLine.match(/^(#{1,6})\s+(.*)$/);
+      if (headingMatch) {
+        closeList();
+        const level = Math.min(6, Math.max(3, headingMatch[1].length + 2));
+        html.push(`<h${level}>${renderInlineMarkdown(escapeHtml(headingMatch[2]), embedMap)}</h${level}>`);
+        continue;
+      }
+
+      const taskMatch = rawLine.match(/^(\s*)[-*]\s+\[([ xX])\]\s*(.*)$/);
+      if (taskMatch) {
+        if (listTag !== "ul") {
+          closeList();
+          html.push('<ul class="obsidian-list">');
+          listTag = "ul";
+        }
+        const checked = taskMatch[2].toLowerCase() === "x";
+        const content = renderInlineMarkdown(escapeHtml(taskMatch[3]), embedMap);
+        html.push(
+          `<li class="obsidian-task-item${checked ? " is-checked" : ""}"><input type="checkbox" disabled${checked ? " checked" : ""} aria-label="Task item"><span>${content}</span></li>`
+        );
+        continue;
+      }
+
+      const bulletMatch = rawLine.match(/^\s*[-*]\s+(.*)$/);
+      if (bulletMatch) {
+        if (listTag !== "ul") {
+          closeList();
+          html.push('<ul class="obsidian-list">');
+          listTag = "ul";
+        }
+        html.push(`<li>${renderInlineMarkdown(escapeHtml(bulletMatch[1]), embedMap)}</li>`);
+        continue;
+      }
+
+      const orderedMatch = rawLine.match(/^\s*\d+\.\s+(.*)$/);
+      if (orderedMatch) {
+        if (listTag !== "ol") {
+          closeList();
+          html.push('<ol class="obsidian-list">');
+          listTag = "ol";
+        }
+        html.push(`<li>${renderInlineMarkdown(escapeHtml(orderedMatch[1]), embedMap)}</li>`);
+        continue;
+      }
+
+      closeList();
+      html.push(`<p>${renderInlineMarkdown(escapeHtml(rawLine), embedMap)}</p>`);
+    }
+
+    closeList();
+    if (inMathBlock && mathLines.length > 0) {
+      html.push(`<pre class="obsidian-math-block"><code>${escapeHtml(mathLines.join("\n"))}</code></pre>`);
+    }
+    return html.length > 0 ? html.join("\n") : `<p class="muted">This note has no body content yet.</p>`;
+  }
+
+  function renderObsidianMeta(detail) {
+    const chips = [];
+    if (detail.date) chips.push(`Date: ${detail.date}`);
+    if (detail.startTime) {
+      const timeRange = detail.endTime ? `${detail.startTime} – ${detail.endTime}` : detail.startTime;
+      const dur = formatDuration(detail.durationMinutes);
+      chips.push(dur ? `${timeRange} (${dur})` : timeRange);
+    }
+    if (detail.difficulty) chips.push(`Difficulty: ${detail.difficulty}`);
+    if (detail.stage) chips.push(detail.stage);
+    if (detail.topic) chips.push(`Topic: ${detail.topic}`);
+
+    if (chips.length === 0) {
+      obsidianMetaStrip.hidden = true;
+      obsidianMetaStrip.innerHTML = "";
+      return;
+    }
+    obsidianMetaStrip.innerHTML = chips
+      .map((label) => `<span class="obsidian-meta-chip">${escapeHtml(label)}</span>`)
+      .join("");
+    obsidianMetaStrip.hidden = false;
+  }
+
+  function updateObsidianSwitcher(notes, activePath, contextLabel) {
+    if (!Array.isArray(notes) || notes.length <= 1) {
+      obsidianSwitcher.hidden = true;
+      obsidianSwitcher.innerHTML = "";
+      return;
+    }
+    const labelHtml = contextLabel
+      ? `<span class="obsidian-switcher-label">${escapeHtml(contextLabel)}</span>`
+      : "";
+    const pillsHtml = notes
+      .map((note) => {
+        const active = note.relativePath === activePath;
+        const caption = note.date ? `${note.noteName} · ${fmtTick(note.date)}` : note.noteName;
+        return `<button type="button" class="obsidian-pill" data-note-path="${escapeHtml(note.relativePath)}" data-note-name="${escapeHtml(note.noteName)}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(caption)}</button>`;
+      })
+      .join("");
+    obsidianSwitcher.innerHTML = `${labelHtml}${pillsHtml}`;
+    obsidianSwitcher.hidden = false;
+  }
+
+  async function fetchAndRenderObsidianNote(relativePath, fallbackTitle, noteList = [], contextLabel = "") {
+    const token = ++obsidianRequestToken;
+    obsidianModalError.hidden = true;
+    obsidianModalError.textContent = "";
+    obsidianModalTitle.textContent = fallbackTitle || "Study Session Note";
+    obsidianOpenLink.hidden = true;
+    obsidianMetaStrip.hidden = true;
+    obsidianNoteBody.innerHTML = `<p class="muted">Loading note preview...</p>`;
+    updateObsidianSwitcher(noteList, relativePath, contextLabel);
+
+    try {
+      const res = await fetch(`/api/obsidian/note?path=${encodeURIComponent(relativePath)}`);
+      const data = await res.json();
+      if (token !== obsidianRequestToken) return;
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+      obsidianModalTitle.textContent = data.noteName;
+      if (data.obsidianUri) {
+        obsidianOpenLink.href = data.obsidianUri;
+        obsidianOpenLink.hidden = false;
+      }
+      renderObsidianMeta(data);
+      obsidianNoteBody.innerHTML = renderObsidianMarkdown(data.bodyMarkdown, data.embeddedNotes);
+    } catch (err) {
+      if (token !== obsidianRequestToken) return;
+      obsidianNoteBody.innerHTML = "";
+      obsidianModalError.textContent = `Could not load Obsidian note: ${err.message}`;
+      obsidianModalError.hidden = false;
+    }
+  }
+
+  let currentObsidianNotes = [];
+  let currentObsidianContext = "";
+
+  function openObsidianModal(notes, initialNote, contextLabel = "") {
+    if (!Array.isArray(notes) || notes.length === 0 || !initialNote) return;
+    lastFocusedBeforeModal = document.activeElement;
+    currentObsidianNotes = notes;
+    currentObsidianContext = contextLabel;
+    obsidianModal.hidden = false;
+    obsidianCloseBtn.focus();
+    fetchAndRenderObsidianNote(
+      initialNote.relativePath,
+      initialNote.noteName,
+      currentObsidianNotes,
+      currentObsidianContext
+    );
+  }
+
+  function closeObsidianModal() {
+    if (obsidianModal.hidden) return;
+    obsidianModal.hidden = true;
+    obsidianRequestToken += 1;
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+      lastFocusedBeforeModal.focus();
+    }
+  }
+
   function handleViewContainerClick(event) {
     if (event.target.closest("[data-retry-dashboard]")) {
       loadDashboard();
@@ -954,6 +1267,28 @@
       hideIgnored = false;
       hideIgnoredToggle.checked = false;
       renderAllViews();
+      return;
+    }
+    const barBtn = event.target.closest("button[data-event-date][data-task-key]");
+    if (barBtn && currentDashboard) {
+      const taskKey = barBtn.getAttribute("data-task-key");
+      const eventDate = barBtn.getAttribute("data-event-date");
+      const task = currentDashboard.gantt.tasks.find((t) => t.key === taskKey);
+      const evt = task ? task.events.find((e) => e.date === eventDate) : null;
+      if (evt && evt.obsidianNotes && evt.obsidianNotes.length > 0) {
+        const label = `${task.subject} ${task.topic} (${fmtTick(eventDate)})`;
+        openObsidianModal(evt.obsidianNotes, evt.obsidianNotes[0], label);
+      }
+      return;
+    }
+    const topicBtn = event.target.closest("button[data-topic-notes-key]");
+    if (topicBtn && currentDashboard) {
+      const taskKey = topicBtn.getAttribute("data-topic-notes-key");
+      const task = currentDashboard.gantt.tasks.find((t) => t.key === taskKey);
+      if (task && task.obsidianNotes && task.obsidianNotes.length > 0) {
+        const latest = task.obsidianNotes[task.obsidianNotes.length - 1];
+        openObsidianModal(task.obsidianNotes, latest, `${task.subject} ${task.topic}`);
+      }
     }
   }
 
@@ -1019,9 +1354,38 @@
   });
   settingsForm.addEventListener("submit", handleSettingsSubmit);
 
+  obsidianCloseBtn.addEventListener("click", closeObsidianModal);
+  obsidianFooterCloseBtn.addEventListener("click", closeObsidianModal);
+  obsidianModal.addEventListener("click", (event) => {
+    if (event.target === obsidianModal) {
+      closeObsidianModal();
+      return;
+    }
+    const pill = event.target.closest("button[data-note-path]");
+    if (pill) {
+      const relPath = pill.getAttribute("data-note-path");
+      const noteName = pill.getAttribute("data-note-name") || "Study Session Note";
+      fetchAndRenderObsidianNote(relPath, noteName, currentObsidianNotes, currentObsidianContext);
+      return;
+    }
+    const embedBtn = event.target.closest("button[data-embed-path]");
+    if (embedBtn) {
+      const relPath = embedBtn.getAttribute("data-embed-path");
+      const noteName = embedBtn.getAttribute("data-embed-name") || "Embedded Note";
+      const existsInList = currentObsidianNotes.some((n) => n.relativePath === relPath);
+      const nextList = existsInList
+        ? currentObsidianNotes
+        : [...currentObsidianNotes, { relativePath: relPath, noteName }];
+      currentObsidianNotes = nextList;
+      fetchAndRenderObsidianNote(relPath, noteName, currentObsidianNotes, currentObsidianContext);
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      if (!syncModal.hidden) {
+      if (!obsidianModal.hidden) {
+        closeObsidianModal();
+      } else if (!syncModal.hidden) {
         closeSyncModal();
       } else if (!settingsModal.hidden) {
         closeSettingsModal();

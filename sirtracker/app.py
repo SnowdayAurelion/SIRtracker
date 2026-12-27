@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -23,6 +23,11 @@ from sirtracker.gateways import (
     GoogleSheetsGateway,
     SheetsGateway,
 )
+from sirtracker.obsidian import (
+    LocalObsidianGateway,
+    ObsidianGateway,
+    ObsidianNoteDetail,
+)
 
 
 def create_app(
@@ -32,6 +37,7 @@ def create_app(
     auth_manager: GoogleAuthManager | None = None,
     calendar_gateway: CalendarGateway | None = None,
     sheets_gateway: SheetsGateway | None = None,
+    obsidian_gateway: ObsidianGateway | None = None,
     today_provider: Callable[[], date] | None = None,
 ) -> FastAPI:
     app = FastAPI(title="SIRtracker")
@@ -39,6 +45,7 @@ def create_app(
     auth = auth_manager or GoogleAuthManager(credentials_path, token_path)
     cal_gw = calendar_gateway or GoogleCalendarGateway(auth)
     sheets_gw = sheets_gateway or GoogleSheetsGateway(auth)
+    obs_gw = obsidian_gateway or LocalObsidianGateway()
     get_today = today_provider or date.today
     static_dir = Path(__file__).parent / "static"
 
@@ -87,6 +94,12 @@ def create_app(
                 status_code=502, detail=f"Google API error: {exc}"
             ) from exc
 
+        obs_index = obs_gw.load_index(
+            settings.obsidianVaultPath,
+            settings.obsidianStudySessionsSubpath,
+            settings.startDate,
+        )
+
         return build_dashboard(
             calendar_events=events,
             le_sheet_rows=le_rows,
@@ -94,7 +107,26 @@ def create_app(
             settings=settings,
             today=get_today(),
             fetched_at=datetime.now(timezone.utc).isoformat(),
+            obsidian_index=obs_index,
         )
+
+    @app.get("/api/obsidian/note", response_model=ObsidianNoteDetail)
+    def get_obsidian_note(path: str = Query(..., min_length=1)) -> ObsidianNoteDetail:
+        settings = store.load()
+        if not settings.obsidianVaultPath:
+            raise HTTPException(
+                status_code=404, detail="Obsidian vault is not configured."
+            )
+        try:
+            return obs_gw.read_note(
+                settings.obsidianVaultPath,
+                settings.obsidianStudySessionsSubpath,
+                path,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post("/api/sync/preview", response_model=SyncPreviewResponse)
     def sync_preview() -> SyncPreviewResponse:
@@ -146,6 +178,12 @@ def create_app(
                 status_code=502, detail=f"Google API error: {exc}"
             ) from exc
 
+        obs_index = obs_gw.load_index(
+            settings.obsidianVaultPath,
+            settings.obsidianStudySessionsSubpath,
+            settings.startDate,
+        )
+
         dashboard = build_dashboard(
             calendar_events=events,
             le_sheet_rows=le_rows,
@@ -153,6 +191,7 @@ def create_app(
             settings=settings,
             today=today,
             fetched_at=datetime.now(timezone.utc).isoformat(),
+            obsidian_index=obs_index,
         )
         return SyncApplyResponse(
             updatedRows=len(preview.changes),

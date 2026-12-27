@@ -12,6 +12,8 @@ from sirtracker.auth import GoogleAuthManager, SCOPES
 from sirtracker.config import (
     DEFAULT_CALENDAR_ID,
     DEFAULT_LEARNING_EFFICIENCY_SHEET_ID,
+    DEFAULT_OBSIDIAN_STUDY_SESSIONS_SUBPATH,
+    DEFAULT_OBSIDIAN_VAULT_PATH,
     DEFAULT_PRIORITIZER_SHEET_ID,
 )
 
@@ -75,6 +77,8 @@ def test_get_settings_returns_defaults_when_config_missing(tmp_path: Path) -> No
         "prioritizerSheetId": DEFAULT_PRIORITIZER_SHEET_ID,
         "defaultColorMode": "importance",
         "defaultHideIgnored": True,
+        "obsidianVaultPath": DEFAULT_OBSIDIAN_VAULT_PATH,
+        "obsidianStudySessionsSubpath": DEFAULT_OBSIDIAN_STUDY_SESSIONS_SUBPATH,
     }
 
 
@@ -87,6 +91,8 @@ def test_put_settings_persists_valid_updates(tmp_path: Path) -> None:
         "prioritizerSheetId": "sheet-prio-456",
         "defaultColorMode": "efficiency",
         "defaultHideIgnored": False,
+        "obsidianVaultPath": "  C:\\Vaults\\Alex's Vault  ",
+        "obsidianStudySessionsSubpath": "  Concordia/Study Sessions  ",
     }
     put_res = client.put("/api/settings", json=payload)
     assert put_res.status_code == 200
@@ -101,6 +107,8 @@ def test_put_settings_persists_valid_updates(tmp_path: Path) -> None:
         "prioritizerSheetId": "sheet-prio-456",
         "defaultColorMode": "efficiency",
         "defaultHideIgnored": False,
+        "obsidianVaultPath": "C:\\Vaults\\Alex's Vault",
+        "obsidianStudySessionsSubpath": "Concordia/Study Sessions",
     }
 
 

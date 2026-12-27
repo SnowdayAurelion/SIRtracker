@@ -4,5 +4,7 @@
   "learningEfficiencySheetId": "your-learning-efficiency-sheet-id",
   "prioritizerSheetId": "your-prioritizer-sheet-id",
   "defaultColorMode": "importance",
-  "defaultHideIgnored": true
+  "defaultHideIgnored": true,
+  "obsidianVaultPath": "",
+  "obsidianStudySessionsSubpath": "Concordia/Study Sessions"
 }

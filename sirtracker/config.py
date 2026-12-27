@@ -11,6 +11,8 @@ DEFAULT_CALENDAR_ID = "your-calendar-id@group.calendar.google.com"
 DEFAULT_LEARNING_EFFICIENCY_SHEET_ID = "your-learning-efficiency-sheet-id"
 DEFAULT_PRIORITIZER_SHEET_ID = "your-prioritizer-sheet-id"
 DEFAULT_START_DATE = date(2026, 1, 12)
+DEFAULT_OBSIDIAN_VAULT_PATH = ""
+DEFAULT_OBSIDIAN_STUDY_SESSIONS_SUBPATH = "Concordia/Study Sessions"
 
 
 class AppSettings(BaseModel):
@@ -20,6 +22,8 @@ class AppSettings(BaseModel):
     prioritizerSheetId: str = DEFAULT_PRIORITIZER_SHEET_ID
     defaultColorMode: Literal["importance", "efficiency"] = "importance"
     defaultHideIgnored: bool = True
+    obsidianVaultPath: str = DEFAULT_OBSIDIAN_VAULT_PATH
+    obsidianStudySessionsSubpath: str = DEFAULT_OBSIDIAN_STUDY_SESSIONS_SUBPATH
 
     @field_validator("calendarId", "learningEfficiencySheetId", "prioritizerSheetId")
     @classmethod
@@ -28,6 +32,11 @@ class AppSettings(BaseModel):
         if not stripped:
             raise ValueError("Value must not be empty.")
         return stripped
+
+    @field_validator("obsidianVaultPath", "obsidianStudySessionsSubpath")
+    @classmethod
+    def strip_optional_path(cls, value: str) -> str:
+        return value.strip()
 
 
 class SettingsStore:

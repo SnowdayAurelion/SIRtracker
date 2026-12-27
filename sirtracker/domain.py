@@ -5,9 +5,14 @@ from datetime import date, datetime, timedelta
 import math
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from sirtracker.config import AppSettings
+from sirtracker.obsidian import (
+    ObsidianNoteSummary,
+    ObsidianStatus,
+    ObsidianVaultIndex,
+)
 
 COLOR_ID_STATUS: dict[str, Literal["Future", "Studied"]] = {
     "0": "Future",
@@ -34,6 +39,7 @@ class GanttEvent(BaseModel):
     importanceBgColor: str = "#616161"
     importanceTextColor: str = "#FFFFFF"
     colorId: str
+    obsidianNotes: list[ObsidianNoteSummary] = Field(default_factory=list)
 
 
 class GanttTask(BaseModel):
@@ -45,6 +51,7 @@ class GanttTask(BaseModel):
     ignored: bool = False
     importancePct: float | None = None
     events: list[GanttEvent]
+    obsidianNotes: list[ObsidianNoteSummary] = Field(default_factory=list)
 
 
 class GanttViewModel(BaseModel):
@@ -113,6 +120,7 @@ class DashboardResponse(BaseModel):
     subjects: list[str]
     config: AppSettings
     fetchedAt: str
+    obsidian: ObsidianStatus = Field(default_factory=ObsidianStatus)
 
 
 class SyncRowChange(BaseModel):
@@ -663,6 +671,7 @@ def build_dashboard(
     today: date,
     fetched_at: str,
     prioritizer_sheet_rows: list[list[str]] | None = None,
+    obsidian_index: ObsidianVaultIndex | None = None,
 ) -> DashboardResponse:
     records_by_key = parse_learning_efficiency_sheet(le_sheet_rows)
     prioritizer_by_topic, ignored_topics = parse_prioritizer_sheet(
@@ -698,6 +707,8 @@ def build_dashboard(
 
     tasks: list[GanttTask] = []
     subjects_set: dict[str, str] = {}
+    obs_available = obsidian_index is not None and obsidian_index.status.available
+    matched_events = 0
 
     for key, (display_subject, display_topic, raw_items) in grouped_events.items():
         raw_items.sort(key=lambda item: item[1])
@@ -716,6 +727,11 @@ def build_dashboard(
         prio = prioritizer_by_topic.get(key[1])
         topic_importance = prio.importance_pct if prio is not None else None
         topic_ignored = key[1] in ignored_topics
+        topic_notes = (
+            obsidian_index.notes_for_topic(display_subject, display_topic)
+            if obs_available and obsidian_index is not None
+            else []
+        )
 
         gantt_events: list[GanttEvent] = []
         prev_date: date | None = None
@@ -725,12 +741,20 @@ def build_dashboard(
             eff = lookup_efficiency(records_by_key, display_subject, display_topic, ev_date)
             bg_color, text_color = compute_bar_color(eff, status, mode="efficiency")
             imp_bg, imp_txt = compute_bar_color(topic_importance, status, mode="importance")
+            ev_date_iso = ev_date.isoformat()
+            ev_notes = (
+                [note for note in topic_notes if note.date == ev_date_iso]
+                if obs_available
+                else []
+            )
+            if ev_notes:
+                matched_events += 1
             gantt_events.append(
                 GanttEvent(
                     id=event_id,
                     subject=display_subject,
                     topic=display_topic,
-                    date=ev_date.isoformat(),
+                    date=ev_date_iso,
                     status=status,
                     learningEfficiency=eff,
                     importancePct=topic_importance,
@@ -740,6 +764,7 @@ def build_dashboard(
                     importanceBgColor=imp_bg,
                     importanceTextColor=imp_txt,
                     colorId=color_id,
+                    obsidianNotes=ev_notes,
                 )
             )
 
@@ -753,6 +778,7 @@ def build_dashboard(
                 ignored=topic_ignored,
                 importancePct=topic_importance,
                 events=gantt_events,
+                obsidianNotes=topic_notes,
             )
         )
 
@@ -773,6 +799,13 @@ def build_dashboard(
     subjects = [subjects_set[k] for k in sorted(subjects_set.keys())]
     priority = build_priority(tasks, heatmap, prioritizer_by_topic, ignored_topics)
 
+    if obsidian_index is None:
+        obs_status = ObsidianStatus()
+    elif obs_available:
+        obs_status = obsidian_index.status.model_copy(update={"matchedEvents": matched_events})
+    else:
+        obs_status = obsidian_index.status
+
     return DashboardResponse(
         gantt=GanttViewModel(
             startDate=settings.startDate.isoformat(),
@@ -786,4 +819,5 @@ def build_dashboard(
         subjects=subjects,
         config=settings,
         fetchedAt=fetched_at,
+        obsidian=obs_status,
     )
