@@ -777,18 +777,6 @@ details[open]>.panel-summary {
   position: relative;
 }
 
-.gantt-bar.has-note::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.85;
-}
-
 button.gantt-bar {
   font-family: inherit;
   cursor: pointer;
@@ -879,10 +867,6 @@ button.gantt-bar:active:not(:disabled) {
   font-size: 0;
   color: transparent !important;
   border-color: rgba(0, 0, 0, 0.35);
-}
-
-.gantt-scroll[data-zoom="macro"] .gantt-bar.has-note::after {
-  display: none;
 }
 
 .gantt-scroll[data-zoom="overview"] .day-cell:not(.is-week-start):not(.is-month-start):not(.is-today) {
